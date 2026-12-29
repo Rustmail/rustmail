@@ -27,7 +27,7 @@ Open that URL in your browser. The wizard walks you through:
 6. **Review** - A summary of all settings before saving
 
 Once you confirm, the wizard writes `config.toml` (keeping a backup of any previous file) and restarts the bot in
-normal mode automatically. See [First Steps](first-steps.md) for what happens next.
+normal mode automatically. See [First Steps](./first-steps.md) for what happens next.
 
 ---
 
@@ -382,4 +382,4 @@ error_message_ttl = 30
 After creating your configuration:
 
 1. Verify the file is named `config.toml` and is in the same directory as the executable
-2. Proceed to [First Steps](first-steps.md) to launch the bot
+2. Proceed to [First Steps](./first-steps.md) to launch the bot

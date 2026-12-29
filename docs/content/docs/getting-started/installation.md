@@ -100,4 +100,4 @@ rustmail/
 
 ## Next Steps
 
-Proceed to [Configuration](configuration.md) to set up your `config.toml` file via the setup wizard (or manually).
+Proceed to [Configuration](./configuration.md) to set up your `config.toml` file via the setup wizard (or manually).

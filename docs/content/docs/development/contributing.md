@@ -11,7 +11,7 @@ Thank you for your interest in contributing to Rustmail. This guide explains how
 
 1. Fork the repository on GitHub
 2. Clone your fork locally
-3. Set up the development environment (see [Building](building.md))
+3. Set up the development environment (see [Building](./building.md))
 4. Create a branch for your changes
 
 ```bash
@@ -106,7 +106,7 @@ let content = message.content.clone();
 3. Register it in `register_all` (`commands/mod.rs`)
 4. Add to documentation
 
-See [Architecture](architecture.md#commands-system) for what the dispatchers handle for you.
+See [Architecture](./architecture.md#commands-system) for what the dispatchers handle for you.
 
 ### New API Endpoints
 
