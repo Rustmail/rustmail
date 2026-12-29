@@ -1,4 +1,7 @@
-# Contributing Guide
+---
+title: Contributing Guide
+description: Contribution guidelines
+---
 
 Thank you for your interest in contributing to Rustmail. This guide explains how to contribute effectively.
 

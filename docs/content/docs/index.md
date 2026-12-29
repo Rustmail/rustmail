@@ -1,4 +1,7 @@
-# Rustmail Documentation
+---
+title: Rustmail Documentation
+description: Documentation for Rustmail, a Discord modmail bot
+---
 
 Welcome to the Rustmail documentation. This guide covers installation, configuration, usage, and development of the Rustmail Discord modmail bot.
 

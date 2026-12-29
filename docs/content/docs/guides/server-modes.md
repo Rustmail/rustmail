@@ -1,4 +1,7 @@
-# Server Modes
+---
+title: Server Modes
+description: Single-server vs dual-server architecture
+---
 
 Rustmail supports two operating modes to fit different community structures.
 

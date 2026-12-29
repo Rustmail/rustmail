@@ -1,4 +1,7 @@
-# Architecture Overview
+---
+title: Architecture Overview
+description: Project structure and design
+---
 
 This document describes the technical architecture of Rustmail.
 

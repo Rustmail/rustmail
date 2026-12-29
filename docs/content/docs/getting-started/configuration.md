@@ -1,4 +1,7 @@
-# Configuration
+---
+title: Configuration
+description: Set up your config.toml
+---
 
 This guide explains how to configure Rustmail using the `config.toml` file.
 

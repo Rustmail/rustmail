@@ -1,4 +1,7 @@
-# First Steps
+---
+title: First Steps
+description: Launch the bot and verify setup
+---
 
 This guide walks you through launching Rustmail and verifying your setup.
 

@@ -1,4 +1,7 @@
-# Building from Source
+---
+title: Building from Source
+description: Compile from source
+---
 
 This guide covers compiling Rustmail from source code.
 

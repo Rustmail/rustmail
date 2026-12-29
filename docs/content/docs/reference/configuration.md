@@ -1,4 +1,7 @@
-# Configuration Reference
+---
+title: Configuration Reference
+description: All config.toml settings explained
+---
 
 Complete reference for all `config.toml` options.
 

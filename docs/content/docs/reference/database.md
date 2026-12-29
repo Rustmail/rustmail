@@ -1,4 +1,7 @@
-# Database Reference
+---
+title: Database Reference
+description: SQLite table structures
+---
 
 Rustmail uses SQLite for persistent storage. The database file `db.sqlite` is created automatically on first run.
 

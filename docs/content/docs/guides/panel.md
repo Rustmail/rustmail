@@ -1,4 +1,7 @@
-# Web Panel
+---
+title: Web Panel
+description: Using the administration interface
+---
 
 The Rustmail web panel provides browser-based administration for managing tickets, configuration, and permissions.
 

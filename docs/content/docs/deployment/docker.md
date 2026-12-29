@@ -1,4 +1,7 @@
-# Docker Deployment
+---
+title: Docker Deployment
+description: Container-based deployment
+---
 
 This guide covers running Rustmail in Docker containers.
 

@@ -1,4 +1,7 @@
-# Managing Tickets
+---
+title: Managing Tickets
+description: Managing support tickets and conversations
+---
 
 This guide covers the ticket lifecycle and management features in Rustmail.
 

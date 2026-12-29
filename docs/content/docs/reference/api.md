@@ -1,4 +1,7 @@
-# REST API Reference
+---
+title: REST API Reference
+description: HTTP endpoints for integrations
+---
 
 Rustmail exposes a REST API on port 3002 for external integrations and the web panel.
 

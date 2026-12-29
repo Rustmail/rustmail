@@ -1,4 +1,7 @@
-# Production Deployment
+---
+title: Production Deployment
+description: Best practices for production environments
+---
 
 Best practices and recommendations for running Rustmail in production.
 

@@ -1,4 +1,7 @@
-# Commands Reference
+---
+title: Commands Reference
+description: Complete reference for all slash and text commands
+---
 
 Rustmail provides both slash commands and text commands. Text commands use a configurable prefix (default: `!`).
 

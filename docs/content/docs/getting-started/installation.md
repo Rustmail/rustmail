@@ -1,4 +1,7 @@
-# Installation
+---
+title: Installation
+description: Download and system requirements
+---
 
 This guide covers downloading and setting up Rustmail on your system.
 
