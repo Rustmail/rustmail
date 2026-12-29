@@ -14,7 +14,7 @@ Install Rust via rustup:
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-Minimum version: **Rust 1.85+** (Edition 2024)
+Minimum version: **Rust 1.94+** (required by SQLx 0.9)
 
 Verify installation:
 ```bash
@@ -30,6 +30,8 @@ If building the web panel:
 rustup target add wasm32-unknown-unknown
 cargo install trunk
 ```
+
+The build also calls `wasm-opt` (from [Binaryen](https://github.com/WebAssembly/binaryen/releases)) to shrink the output. Without it in your PATH, the build still succeeds but the WASM file is not optimized.
 
 ### System Dependencies
 
@@ -67,7 +69,10 @@ cd rustmail
 
 ### Bot Only (Quick)
 
+The bot embeds `crates/rustmail/static/` at compile time, so that folder must exist. Build the panel once, or create an empty folder to build without the panel:
+
 ```bash
+mkdir -p crates/rustmail/static
 cargo build -p rustmail --release
 ```
 
@@ -76,21 +81,21 @@ Output: `target/release/rustmail`
 ### Panel Only
 
 ```bash
-cd rustmail_panel
+cd crates/rustmail_panel
 trunk build --release --dist ../rustmail/static
 ```
 
-Output: `rustmail/static/`
+Output: `crates/rustmail/static/`
 
 ### Full Build (Panel + Bot)
 
-The panel must be built first and placed in `rustmail/static/` so the bot can embed it:
+The panel must be built first and placed in `crates/rustmail/static/` so the bot can embed it:
 
 ```bash
 # Build panel and output to bot's static folder
-cd rustmail_panel
+cd crates/rustmail_panel
 trunk build --release --dist ../rustmail/static
-cd ..
+cd ../..
 
 # Build bot (embeds the panel)
 cargo build -p rustmail --release
@@ -119,7 +124,10 @@ cargo watch -x "run -p rustmail"
 ### Panel Development
 
 ```bash
-cd rustmail_panel
+# The Trunk build hook expects this folder to exist
+mkdir -p crates/rustmail/static
+
+cd crates/rustmail_panel
 
 # Development server with hot reload
 trunk serve
@@ -217,13 +225,15 @@ cross build -p rustmail --release --target aarch64-unknown-linux-gnu
 
 ## Docker Build
 
-Build the Docker image locally:
+The `Dockerfile` does not compile Rustmail: it copies a prebuilt Linux binary from `bin/<arch>/rustmail` (`amd64` or `arm64`). The image is based on Debian bookworm, so the binary must run with glibc 2.36 or be a static musl build. Put your binary there, then build the image locally:
 
 ```bash
+mkdir -p bin/amd64
+cp target/release/rustmail bin/amd64/rustmail
 docker build -t rustmail:local .
 ```
 
-Multi-platform build:
+Multi-platform build (needs both `bin/amd64/rustmail` and `bin/arm64/rustmail`):
 
 ```bash
 docker buildx build \
@@ -282,15 +292,23 @@ cargo build -j 2 --release
 
 ### SQLx Compile-Time Verification
 
-SQLx verifies queries at compile time. If you see database errors:
+SQLx verifies queries at compile time, against the database in `DATABASE_URL` if it is set, or against the metadata in `.sqlx/` otherwise. If you see database errors, use offline mode:
 
 ```bash
-# Set DATABASE_URL for offline builds
-export DATABASE_URL="sqlite:db.sqlite"
+SQLX_OFFLINE=true cargo build -p rustmail
+```
+
+Or point `DATABASE_URL` to a migrated database:
+```bash
+cargo install sqlx-cli
+mkdir -p db
+export DATABASE_URL="sqlite://./db/db.sqlite"
+cargo sqlx database create
+cargo sqlx migrate run
 cargo build -p rustmail
 ```
 
-Or use offline mode:
+After changing a query, regenerate `.sqlx/` with `DATABASE_URL` set:
 ```bash
 cargo sqlx prepare --workspace
 ```
@@ -301,21 +319,22 @@ cargo sqlx prepare --workspace
 
 ### RustRover / IntelliJ
 
-The repository includes a pre-configured run configuration in `.run/Run rustmail.run.xml`.
+The repository includes a pre-configured run configuration in `.run/Run.run.xml`.
 
 This configuration:
-1. Builds the panel with Trunk
-2. Outputs to `rustmail/static/`
-3. Runs the bot
+1. Calls a RustRover external tool named "Trunk", which should build the panel into `crates/rustmail/static/`
+2. Builds and runs the bot
+
+The external tool is not part of the repository: create it in **Settings > Tools > External Tools**.
 
 To use it:
 1. Open the project in RustRover
-2. Select "Run rustmail" from the run configurations dropdown
+2. Select "Run" from the run configurations dropdown
 3. Click Run
 
 The equivalent command:
 ```bash
-cd rustmail_panel && trunk build --release --dist ../rustmail/static && cd .. && cargo run -p rustmail
+cd crates/rustmail_panel && trunk build --release --dist ../rustmail/static && cd ../.. && cargo run -p rustmail
 ```
 
 ### VS Code
@@ -341,20 +360,23 @@ Settings (`.vscode/settings.json`):
 rustmail/
 ├── Cargo.toml              # Workspace manifest
 ├── Cargo.lock              # Dependency lock file
-├── rustmail/               # Main bot crate
-│   ├── Cargo.toml
-│   ├── src/
-│   └── static/             # Panel build output (embedded)
-├── rustmail_panel/         # Web panel crate (Yew/WASM)
-│   ├── Cargo.toml
-│   ├── Trunk.toml
-│   ├── index.html
-│   └── src/
-├── rustmail_types/         # Shared types crate
-│   ├── Cargo.toml
-│   └── src/
-├── rustmail-i18n/          # Internationalization resources
+├── crates/
+│   ├── rustmail/           # Main bot crate
+│   │   ├── Cargo.toml
+│   │   ├── src/
+│   │   └── static/         # Panel build output (embedded, not committed)
+│   ├── rustmail_panel/     # Web panel crate (Yew/WASM)
+│   │   ├── Cargo.toml
+│   │   ├── Trunk.toml
+│   │   ├── index.html
+│   │   ├── tailwind.config.js
+│   │   ├── static/         # Fonts and logo
+│   │   └── src/
+│   └── rustmail_types/     # Shared types crate
+│       ├── Cargo.toml
+│       └── src/
 ├── migrations/             # SQLite migrations
+├── .sqlx/                  # SQLx offline query metadata
 ├── docs/                   # Documentation (mdBook)
 ├── .run/                   # IDE run configurations
 ├── config.example.toml     # Example configuration

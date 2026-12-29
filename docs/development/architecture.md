@@ -10,10 +10,12 @@ Rustmail is a Rust workspace with three crates:
 
 ```
 rustmail/
-├── rustmail/           # Main bot application
-├── rustmail_panel/     # Web panel (Yew/WASM)
-├── rustmail_types/     # Shared type definitions
+├── crates/
+│   ├── rustmail/       # Main bot application
+│   ├── rustmail_panel/ # Web panel (Yew/WASM)
+│   └── rustmail_types/ # Shared type definitions
 ├── migrations/         # SQLite migrations
+├── .sqlx/              # SQLx offline query metadata
 ├── docs/               # Documentation
 ├── Cargo.toml          # Workspace manifest
 └── Dockerfile
@@ -35,18 +37,26 @@ The core Discord bot application.
 
 **Structure:**
 ```
-rustmail/src/
+crates/rustmail/src/
 ├── main.rs              # Entry point
+├── bot.rs               # Bot startup and lifecycle
 ├── config.rs            # Configuration loading
 ├── api/                 # REST API
 │   ├── handler/         # Request handlers
-│   └── routes/          # Route definitions
+│   ├── middleware/      # Authentication and permission checks
+│   ├── routes/          # Route definitions
+│   └── router.rs        # Route composition
 ├── commands/            # Discord commands
-├── database/            # Database operations
+├── db/                  # Database operations
+├── errors/              # Error types and translated messages
+├── features/            # Optional interactive messages (polls)
 ├── handlers/            # Discord event handlers
 ├── i18n/                # Internationalization
-├── modules/             # Background tasks
+├── modules/             # Background tasks and ticket logic
+├── panel_commands/      # Requests from the API to the running bot
 ├── prelude/             # Common imports
+├── setup/               # Setup wizard server
+├── types/               # Shared internal types
 └── utils/               # Utility functions
 ```
 
@@ -61,11 +71,13 @@ Single-page application built with Yew framework, compiled to WebAssembly.
 
 **Structure:**
 ```
-rustmail_panel/src/
-├── main.rs              # App entry point
-├── app.rs               # Root component
+crates/rustmail_panel/src/
+├── main.rs              # App entry point and root component
+├── router.rs            # Client-side routes
 ├── components/          # UI components
 ├── pages/               # Page components
+├── hooks.rs             # Shared Yew hooks
+├── types.rs             # Client types
 ├── i18n/                # Translations
 └── utils/               # Client utilities
 ```
@@ -75,8 +87,9 @@ rustmail_panel/src/
 Type definitions shared between crates.
 
 ```
-rustmail_types/src/
+crates/rustmail_types/src/
 ├── lib.rs
+├── setup.rs             # Setup wizard types
 ├── api/                 # API types
 │   └── panel_permissions.rs
 └── config/              # Configuration types
@@ -87,7 +100,8 @@ rustmail_types/src/
     ├── logs.rs
     ├── notifications.rs
     ├── reminders.rs
-    └── threads.rs
+    ├── threads.rs
+    └── updates.rs
 ```
 
 ---
@@ -135,11 +149,11 @@ Rustmail reacts to various Discord gateway events. Here are the main ones:
 | `interaction_create` | `InteractionHandler`    | Handle slash commands     |
 | `typing_start`       | `TypingProxyHandler`    | Forward typing indicators |
 
-All event handlers are located in `rustmail/src/handlers/`.
+All event handlers are located in `crates/rustmail/src/handlers/`.
 
 ### Commands System
 
-Commands are defined in `rustmail/src/commands/`:
+Commands are defined in `crates/rustmail/src/commands/`:
 
 ```
 commands/
@@ -173,6 +187,7 @@ The HTTP server uses Axum with these route groups:
 
 ```
 /api
+├── /health         # Health check
 ├── /auth           # OAuth2 flow
 │   ├── /login
 │   ├── /callback
@@ -182,12 +197,17 @@ The HTTP server uses Axum with these route groups:
 │   ├── /start
 │   ├── /stop
 │   ├── /restart
+│   ├── /presence
+│   ├── /profile
+│   ├── /version
+│   ├── /statistics
 │   ├── /config
 │   └── /tickets
 ├── /apikeys        # API key management
+├── /categories     # Ticket categories
 ├── /admin          # Administration
 ├── /user           # User info
-├── /panel          # Panel data
+├── /panel          # Panel access check
 └── /externals      # External integrations
     └── /tickets/create
 ```
@@ -207,7 +227,16 @@ The HTTP server uses Axum with these route groups:
 SQLx manages a connection pool to the SQLite database:
 
 ```rust
-let pool = SqlitePool::connect("sqlite:db.sqlite").await?;
+let connect_options = SqliteConnectOptions::from_str(&format!("sqlite://{}", db_path))?
+    .journal_mode(SqliteJournalMode::Wal)
+    .synchronous(SqliteSynchronous::Normal)
+    .busy_timeout(Duration::from_secs(5));
+
+let pool = SqlitePoolOptions::new()
+    .max_connections(10)
+    .acquire_timeout(Duration::from_secs(10))
+    .connect_with(connect_options)
+    .await?;
 ```
 
 ### Migrations
@@ -225,13 +254,18 @@ Migrations run automatically at startup.
 
 ### Query Pattern
 
-Database operations in `rustmail/src/database/`:
+Database operations in `crates/rustmail/src/db/operations/`:
 
 ```rust
-pub async fn get_thread_by_id(pool: &SqlitePool, id: &str) -> Result<Thread> {
-    sqlx::query_as!(Thread, "SELECT * FROM threads WHERE id = ?", id)
-        .fetch_one(pool)
-        .await
+pub async fn get_thread_by_id(thread_id: &str, pool: &SqlitePool) -> Option<Thread> {
+    sqlx::query_as!(
+        Thread,
+        "SELECT id, user_id, user_name, channel_id FROM threads WHERE id = ? AND status = 1",
+        thread_id
+    )
+    .fetch_optional(pool)
+    .await
+    // Errors are logged, then mapped to None
 }
 ```
 
@@ -241,7 +275,7 @@ pub async fn get_thread_by_id(pool: &SqlitePool, id: &str) -> Result<Thread> {
 
 ### Bot (rustmail)
 
-Internal i18n system in `rustmail/src/i18n/`:
+Internal i18n system in `crates/rustmail/src/i18n/`, with the message lookup in `crates/rustmail/src/errors/dictionary.rs`:
 
 ```rust
 pub enum Language {
@@ -251,8 +285,8 @@ pub enum Language {
     // ...
 }
 
-impl Language {
-    pub fn get_message(&self, key: &str) -> &str {
+impl ErrorDictionary {
+    pub fn get_message(&self, key: &str) -> Option<&DictionaryMessage> {
         // Translation lookup
     }
 }
@@ -260,13 +294,16 @@ impl Language {
 
 ### Panel (rustmail_panel)
 
-JSON-based translations loaded at runtime:
+JSON-based translations embedded at compile time (`include_str!` in `main.rs`):
 
 ```
-rustmail_panel/src/i18n/
+crates/rustmail_panel/src/i18n/
 ├── mod.rs
-└── translations/
-    ├── en.json
+├── config.rs
+├── yew.rs
+├── en/
+│   └── en.json
+└── fr/
     └── fr.json
 ```
 
@@ -276,12 +313,13 @@ rustmail_panel/src/i18n/
 
 Long-running tasks managed by Tokio:
 
-| Task               | Module                              | Purpose                  |
-|--------------------|-------------------------------------|--------------------------|
-| Reminders          | `modules/reminders.rs`              | Check and fire reminders |
-| Scheduled closures | `modules/scheduled_closures.rs`     | Auto-close tickets       |
-| Thread status      | `modules/threads_status_updates.rs` | Update thread metadata   |
-| Features polling   | `modules/features_polling.rs`       | Track feature requests   |
+| Task               | Module                          | Purpose                         |
+|--------------------|---------------------------------|---------------------------------|
+| Reminders          | `modules/reminders.rs`          | Schedule and fire reminders     |
+| Scheduled closures | `modules/scheduled_closures.rs` | Auto-close tickets              |
+| Inactive tickets   | `modules/inactive_tickets.rs`   | Schedule closure when inactive  |
+| Thread status      | `modules/threads_status.rs`     | Update ticket channel names     |
+| Update checker     | `modules/update_checker.rs`     | Announce new Rustmail releases  |
 
 ---
 
@@ -297,7 +335,7 @@ pub struct Config {
     pub thread: ThreadConfig,
     // ...
     pub db_pool: Option<SqlitePool>,
-    pub thread_locks: Arc<Mutex<HashMap<u64, Arc<Mutex<()>>>>>,
+    pub thread_locks: Arc<std::sync::Mutex<HashMap<u64, Arc<tokio::sync::Mutex<()>>>>>,
 }
 ```
 
@@ -306,12 +344,7 @@ pub struct Config {
 Prevents race conditions on ticket operations:
 
 ```rust
-let lock = config.thread_locks
-    .lock()
-    .entry(thread_id)
-    .or_insert_with(|| Arc::new(Mutex::new(())))
-    .clone();
-
+let lock = get_thread_lock(config, key);
 let _guard = lock.lock().await;
 // Thread-safe operations
 ```
@@ -323,12 +356,13 @@ let _guard = lock.lock().await;
 ### Development
 
 ```bash
+# Panel (requires trunk), first: the bot embeds its output
+cd crates/rustmail_panel
+trunk build --release --dist ../rustmail/static
+cd ../..
+
 # Bot only
 cargo build -p rustmail
-
-# Panel (requires trunk)
-cd rustmail_panel
-trunk build
 
 # All
 cargo build --workspace
@@ -337,19 +371,27 @@ cargo build --workspace
 ### Release
 
 ```bash
+# Panel with optimization
+cd crates/rustmail_panel
+trunk build --release --dist ../rustmail/static
+cd ../..
+
 # Optimized build
 cargo build --release -p rustmail
-
-# Panel with optimization
-trunk build --release
 ```
 
 ### CI/CD
 
-GitHub Actions workflow:
-1. Build and test all crates
-2. Build panel WASM
-3. Create release binaries
+GitHub Actions workflows:
+
+`ci.yml`, on every push and pull request:
+1. Build panel WASM
+2. Build and test the `rustmail` crate
+
+`release-ci.yml`, on `v*` tags:
+1. Build panel WASM
+2. Build and test the `rustmail` crate
+3. Create the GitHub release and its binaries
 4. Build and push Docker image
 
 ---
@@ -358,18 +400,18 @@ GitHub Actions workflow:
 
 ### Adding Commands
 
-1. Create `rustmail/src/commands/<name>/` with `mod.rs` (a struct implementing `Command`) and `args.rs` (the `Args` type, `parse_text`/`parse_slash` and their tests). See `commands/close/`.
+1. Create `crates/rustmail/src/commands/<name>/` with `mod.rs` (a struct implementing `Command`) and `args.rs` (the `Args` type, `parse_text`/`parse_slash` and their tests). See `commands/close/`.
 2. Register it with `registry.register(...)` in `register_all` (`commands/mod.rs`) and re-export it from `commands/mod.rs`.
 3. Add the i18n keys to every file in `i18n/language/`, and document the command in `docs/guides/commands.md`.
 
 ### Adding API Endpoints
 
-1. Create handler in `rustmail/src/api/handler/`
-2. Add route in `rustmail/src/api/routes/`
+1. Create handler in `crates/rustmail/src/api/handler/`
+2. Add route in `crates/rustmail/src/api/routes/`
 3. Apply middleware as needed
 
 ### Adding Translations
 
-1. Add language to `Language` enum
-2. Implement translations
+1. Add language to `Language` enum (`i18n/languages.rs`)
+2. Implement translations in `i18n/language/` and load them in `ErrorDictionary::load_default_messages`
 3. Add to `supported_languages` config

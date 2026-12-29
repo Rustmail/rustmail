@@ -121,7 +121,7 @@ pub async fn create_ticket(user_id: u64, initial_message: Option<&str>) -> Resul
 
 ### New Commands
 
-1. Create a module in `rustmail/src/commands/` and implement the `Command` trait (see `commands/close/`)
+1. Create a module in `crates/rustmail/src/commands/` and implement the `Command` trait (see `commands/close/`)
 2. Parse each surface into a typed `Args` in `args.rs`, with unit tests
 3. Register it in `register_all` (`commands/mod.rs`)
 4. Add to documentation
@@ -130,16 +130,16 @@ See [Architecture](architecture.md#commands-system) for what the dispatchers han
 
 ### New API Endpoints
 
-1. Create handler in `rustmail/src/api/handler/`
-2. Define route in `rustmail/src/api/routes/`
+1. Create handler in `crates/rustmail/src/api/handler/`
+2. Define route in `crates/rustmail/src/api/routes/`
 3. Add authentication/authorization as needed
 4. Document in `docs/reference/api.md`
 
 ### Database Changes
 
 1. Create migration in `migrations/`
-2. Update relevant structs in `rustmail_types`
-3. Add database functions
+2. Update relevant structs in `crates/rustmail/src/db/repr.rs`
+3. Add database functions in `crates/rustmail/src/db/operations/`
 4. Test migration up and down
 
 ---
@@ -183,9 +183,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_duration() {
-        assert_eq!(parse_duration("1h"), Some(3600));
-        assert_eq!(parse_duration("30m"), Some(1800));
+    fn duration_spec() {
+        assert_eq!(parse_duration_spec("90"), Some(Duration::from_secs(90)));
+        assert_eq!(parse_duration_spec("0m"), None);
     }
 }
 ```
@@ -213,9 +213,9 @@ cargo test -- --nocapture
 
 ### Adding a New Language
 
-1. Add variant to `Language` enum in `rustmail/src/i18n/`
-2. Create translation module
-3. Add JSON file for panel in `rustmail_panel/src/i18n/translations/`
+1. Add variant to `Language` enum in `crates/rustmail/src/i18n/languages.rs`
+2. Create translation module in `crates/rustmail/src/i18n/language/` and load it in `crates/rustmail/src/errors/dictionary.rs`
+3. Add JSON file for panel in `crates/rustmail_panel/src/i18n/<lang>/<lang>.json` and register it in `crates/rustmail_panel/src/main.rs`
 4. Test all strings render correctly
 
 ### Updating Translations
