@@ -12,6 +12,10 @@ pub struct ScheduledClosure {
     pub required_permissions: String,
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one argument per column of the row"
+)]
 pub async fn upsert_scheduled_closure(
     thread_id: &str,
     close_at: i64,

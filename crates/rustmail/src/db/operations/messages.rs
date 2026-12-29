@@ -11,6 +11,10 @@ pub struct MessageIds {
     pub inbox_message_id: Option<String>,
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument feeds the inserted row"
+)]
 pub async fn insert_staff_message(
     ctx: &Context,
     inbox_msg: &Message,

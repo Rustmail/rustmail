@@ -221,6 +221,10 @@ pub async fn create_category(
     })
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one optional argument per updatable column"
+)]
 pub async fn update_category(
     id: &str,
     name: Option<&str>,

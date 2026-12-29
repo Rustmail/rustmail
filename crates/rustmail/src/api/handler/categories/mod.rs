@@ -1,3 +1,3 @@
-mod categories;
+mod handlers;
 
-pub use categories::*;
+pub use handlers::*;

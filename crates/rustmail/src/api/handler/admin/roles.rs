@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use serde::{Deserialize, Serialize};
 use serenity::all::GuildId;
+use std::cmp::Reverse;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -65,7 +66,7 @@ pub async fn handle_list_roles(State(bot_state): State<Arc<Mutex<BotState>>>) ->
         })
         .collect();
 
-    role_infos.sort_by(|a, b| b.position.cmp(&a.position));
+    role_infos.sort_by_key(|role| Reverse(role.position));
 
     (StatusCode::OK, Json(role_infos)).into_response()
 }

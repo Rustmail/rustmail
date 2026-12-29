@@ -73,10 +73,10 @@ pub async fn handle_list_bans(State(bot_state): State<Arc<Mutex<BotState>>>) -> 
     };
 
     let community_guild_obj = GuildId::new(community_guild_id);
-    let roles_map = match community_guild_obj.roles(&bot_http).await {
-        Ok(r) => r,
-        Err(_) => HashMap::new(),
-    };
+    let roles_map = community_guild_obj
+        .roles(&bot_http)
+        .await
+        .unwrap_or_default();
 
     let mut banned_by_map = HashMap::new();
     for id_str in users.iter().filter_map(|u| u.banned_by.as_deref()) {

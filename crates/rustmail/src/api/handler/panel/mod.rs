@@ -1,3 +1,3 @@
-pub mod panel;
+pub mod check;
 
-pub use panel::*;
+pub use check::*;

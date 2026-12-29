@@ -96,6 +96,10 @@ impl ErrorHandler {
         }
     }
 
+    #[allow(
+        clippy::result_large_err,
+        reason = "serenity::Error is returned unchanged to the caller"
+    )]
     pub async fn _send_error_message(
         &self,
         ctx: &Context,
@@ -103,20 +107,19 @@ impl ErrorHandler {
         error: &ModmailError,
         user_id: Option<UserId>,
         guild_id: Option<u64>,
-        ephemeral: bool,
     ) -> Result<Message, serenity::Error> {
         let formatted_error = self.handle_error(error, user_id, guild_id).await;
 
         let embed = self.create_error_embed(&formatted_error).await;
         let message = CreateMessage::new().embed(embed);
 
-        if ephemeral {
-            channel_id.send_message(&ctx.http, message).await
-        } else {
-            channel_id.send_message(&ctx.http, message).await
-        }
+        channel_id.send_message(&ctx.http, message).await
     }
 
+    #[allow(
+        clippy::result_large_err,
+        reason = "serenity::Error is returned unchanged to the caller"
+    )]
     pub async fn reply_to_msg_with_error(
         &self,
         ctx: &Context,
@@ -133,6 +136,10 @@ impl ErrorHandler {
             .await
     }
 
+    #[allow(
+        clippy::result_large_err,
+        reason = "serenity::Error is returned unchanged to the caller"
+    )]
     pub async fn reply_to_command_with_error(
         &self,
         ctx: &Context,

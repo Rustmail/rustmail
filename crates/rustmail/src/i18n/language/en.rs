@@ -177,16 +177,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
             .with_description("This field is required and cannot be empty"),
     );
     dict.messages.insert(
-        "permission.not_staff_member".to_string(),
-        DictionaryMessage::new("You are not a staff member")
-            .with_description("This command is only available to staff members"),
-    );
-    dict.messages.insert(
-        "permission.user_blocked".to_string(),
-        DictionaryMessage::new("User is blocked")
-            .with_description("This user has been blocked from using the support system"),
-    );
-    dict.messages.insert(
         "success.message_sent".to_string(),
         DictionaryMessage::new("Message sent successfully! (Message #{number})")
             .with_description("Your message has been delivered")
@@ -206,16 +196,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
         .insert("general.yes".to_string(), DictionaryMessage::new("Yes"));
     dict.messages
         .insert("general.no".to_string(), DictionaryMessage::new("No"));
-    dict.messages.insert(
-        "general.loading".to_string(),
-        DictionaryMessage::new("Loading...")
-            .with_description("Please wait while the operation completes"),
-    );
-    dict.messages.insert(
-        "general.processing".to_string(),
-        DictionaryMessage::new("Processing your request...")
-            .with_description("This may take a few moments"),
-    );
     dict.messages.insert(
         "thread.closed".to_string(),
         DictionaryMessage::new("Thank you for contacting support! Your ticket is now closed.")

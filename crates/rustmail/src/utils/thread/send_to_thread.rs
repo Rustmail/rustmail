@@ -94,7 +94,11 @@ pub async fn send_to_thread(
     }
 
     let community_guild_id = GuildId::new(config.bot.get_community_guild_id());
-    if let Err(_) = community_guild_id.member(&ctx.http, msg.author.id).await {
+    if community_guild_id
+        .member(&ctx.http, msg.author.id)
+        .await
+        .is_err()
+    {
         let mut params = HashMap::new();
         params.insert("username".to_string(), msg.author.name.clone());
 

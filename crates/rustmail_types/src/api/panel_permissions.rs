@@ -27,7 +27,7 @@ impl PanelPermission {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn from_key(s: &str) -> Option<Self> {
         match s {
             "view_panel" => Some(PanelPermission::ViewPanel),
             "manage_bot" => Some(PanelPermission::ManageBot),
@@ -57,7 +57,7 @@ impl SubjectType {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn from_key(s: &str) -> Option<Self> {
         match s {
             "user" => Some(SubjectType::User),
             "role" => Some(SubjectType::Role),

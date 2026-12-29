@@ -71,7 +71,6 @@ Commit message prefixes:
 
 - Push your branch to your fork
 - Open a pull request against `main`
-- Fill out the PR template
 - Wait for review
 
 ---
@@ -93,35 +92,13 @@ let thread_id: u64 = message.channel_id.get();
 let content = message.content.clone();
 ```
 
-### Documentation
-
-- Document public APIs with doc comments
-- Include examples for complex functions
-- Keep comments current with code
-
-```rust
-/// Creates a new ticket for the specified user.
-///
-/// # Arguments
-///
-/// * `user_id` - Discord user ID
-/// * `initial_message` - Optional first message content
-///
-/// # Returns
-///
-/// The created thread's channel ID.
-pub async fn create_ticket(user_id: u64, initial_message: Option<&str>) -> Result<u64> {
-    // ...
-}
-```
-
 ---
 
 ## Adding Features
 
 ### New Commands
 
-1. Create a module in `rustmail/src/commands/` and implement the `Command` trait (see `commands/close/`)
+1. Create a module in `crates/rustmail/src/commands/` and implement the `Command` trait (see `commands/close/`)
 2. Parse each surface into a typed `Args` in `args.rs`, with unit tests
 3. Register it in `register_all` (`commands/mod.rs`)
 4. Add to documentation
@@ -130,17 +107,17 @@ See [Architecture](architecture.md#commands-system) for what the dispatchers han
 
 ### New API Endpoints
 
-1. Create handler in `rustmail/src/api/handler/`
-2. Define route in `rustmail/src/api/routes/`
+1. Create handler in `crates/rustmail/src/api/handler/`
+2. Define route in `crates/rustmail/src/api/routes/`
 3. Add authentication/authorization as needed
 4. Document in `docs/reference/api.md`
 
 ### Database Changes
 
 1. Create migration in `migrations/`
-2. Update relevant structs in `rustmail_types`
-3. Add database functions
-4. Test migration up and down
+2. Update relevant structs in `crates/rustmail/src/db/repr.rs`
+3. Add database functions in `crates/rustmail/src/db/operations/`
+4. Test the migration
 
 ---
 
@@ -183,16 +160,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_duration() {
-        assert_eq!(parse_duration("1h"), Some(3600));
-        assert_eq!(parse_duration("30m"), Some(1800));
+    fn duration_spec() {
+        assert_eq!(parse_duration_spec("90"), Some(Duration::from_secs(90)));
+        assert_eq!(parse_duration_spec("0m"), None);
     }
 }
 ```
 
 ### Integration Tests
 
-For tests requiring multiple components, use `tests/` directory.
+There are none yet. Once there are some, tests requiring multiple components go in a `tests/` directory.
 
 ### Running Specific Tests
 
@@ -213,14 +190,16 @@ cargo test -- --nocapture
 
 ### Adding a New Language
 
-1. Add variant to `Language` enum in `rustmail/src/i18n/`
-2. Create translation module
-3. Add JSON file for panel in `rustmail_panel/src/i18n/translations/`
+1. Add variant to `Language` enum in `crates/rustmail/src/i18n/languages.rs`
+2. Create translation module in `crates/rustmail/src/i18n/language/` and load it in `crates/rustmail/src/errors/dictionary.rs`
+3. Add JSON file for panel in `crates/rustmail_panel/src/i18n/<lang>/<lang>.json` and register it in `crates/rustmail_panel/src/main.rs`
 4. Test all strings render correctly
 
 ### Updating Translations
 
-- Keep all languages in sync
+Only English and French are fully translated. The other languages fall back to the configured fallback language for missing messages.
+
+- Keep English and French in sync
 - Use English as the source
 - Maintain consistency in terminology
 
@@ -265,4 +244,3 @@ By contributing, you agree that your contributions will be licensed under the AG
 Contributors are recognized in:
 - Git history
 - Release notes for significant contributions
-- README acknowledgments for major features

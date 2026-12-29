@@ -277,7 +277,7 @@ pub async fn handle_tickets_bot(
     }
 
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(50).min(200).max(1);
+    let page_size = params.page_size.unwrap_or(50).clamp(1, 200);
     let offset = (page - 1) * page_size;
 
     let status_filter = params.status.unwrap_or(0);

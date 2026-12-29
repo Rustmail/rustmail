@@ -59,8 +59,8 @@ pub async fn handle_list_permissions(
             row.try_get::<String, _>("granted_by"),
             row.try_get::<i64, _>("granted_at"),
         ) && let (Some(st), Some(perm)) = (
-            SubjectType::from_str(&subject_type),
-            PanelPermission::from_str(&permission),
+            SubjectType::from_key(&subject_type),
+            PanelPermission::from_key(&permission),
         ) {
             permissions.push(PanelPermissionEntry {
                 id,
