@@ -113,7 +113,7 @@ See [Architecture](./architecture.md#commands-system) for what the dispatchers h
 1. Create handler in `crates/rustmail/src/api/handler/`
 2. Define route in `crates/rustmail/src/api/routes/`
 3. Add authentication/authorization as needed
-4. Document in `docs/reference/api.md`
+4. Document in `docs/content/docs/reference/api.md`
 
 ### Database Changes
 

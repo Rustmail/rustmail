@@ -246,6 +246,24 @@ docker buildx build \
 
 ---
 
+## Documentation Site
+
+The documentation is a Fumadocs site in `docs/`, separate from the Cargo workspace. Its pages are the Markdown files in `docs/content/docs/`, and the `meta.json` files set their order. It needs Node.js 24+ and pnpm:
+
+```bash
+pnpm --dir docs install
+pnpm --dir docs dev
+```
+
+Build the static site into `docs/out/`, or the nginx image that serves it:
+
+```bash
+pnpm --dir docs build
+docker build -f Dockerfile.docs -t rustmail-docs .
+```
+
+---
+
 ## Troubleshooting
 
 ### Trunk Not Found
@@ -362,7 +380,7 @@ rustmail/
 │       └── src/
 ├── migrations/             # SQLite migrations
 ├── .sqlx/                  # SQLx offline query metadata
-├── docs/                   # Documentation (mdBook)
+├── docs/                   # Documentation site (Fumadocs)
 ├── .run/                   # IDE run configurations
 ├── config.example.toml     # Example configuration
 └── Dockerfile
