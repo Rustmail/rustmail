@@ -1,11 +1,10 @@
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 ARG TARGETARCH
 
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
-    libssl3 \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
