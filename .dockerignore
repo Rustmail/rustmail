@@ -3,6 +3,10 @@
 .github
 
 target/
+docs/.next/
+docs/.source/
+docs/node_modules/
+docs/out/
 **/Cargo.toml
 **/Cargo.lock
 
