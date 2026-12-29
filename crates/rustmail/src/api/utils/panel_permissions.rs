@@ -101,7 +101,7 @@ pub async fn get_user_panel_permissions(
     {
         for row in rows {
             if let Ok(perm_str) = row.try_get::<String, _>("permission")
-                && let Some(perm) = PanelPermission::from_str(&perm_str)
+                && let Some(perm) = PanelPermission::from_key(&perm_str)
                 && !permissions.contains(&perm)
             {
                 permissions.push(perm);
@@ -130,7 +130,7 @@ pub async fn get_user_panel_permissions(
     {
         for row in rows {
             if let Ok(perm_str) = row.try_get::<String, _>("permission")
-                && let Some(perm) = PanelPermission::from_str(&perm_str)
+                && let Some(perm) = PanelPermission::from_key(&perm_str)
                 && !permissions.contains(&perm)
             {
                 permissions.push(perm);
@@ -150,7 +150,7 @@ pub async fn get_user_panel_permissions(
             {
                 for row in rows {
                     if let Ok(perm_str) = row.try_get::<String, _>("permission")
-                        && let Some(perm) = PanelPermission::from_str(&perm_str)
+                        && let Some(perm) = PanelPermission::from_key(&perm_str)
                             && !permissions.contains(&perm) {
                                 permissions.push(perm);
                             }

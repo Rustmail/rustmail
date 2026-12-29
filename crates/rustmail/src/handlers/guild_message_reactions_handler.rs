@@ -169,16 +169,9 @@ async fn handle_thread_reaction_to_dm(
             }
         };
 
-    let dm_message_id = if message_ids.inbox_message_id.is_some() {
-        match message_ids.dm_message_id {
-            Some(id) => id,
-            None => return Ok(()),
-        }
-    } else {
-        match message_ids.dm_message_id {
-            Some(id) => id,
-            None => return Ok(()),
-        }
+    let dm_message_id = match message_ids.dm_message_id {
+        Some(id) => id,
+        None => return Ok(()),
     };
 
     let user = UserId::new(user_id as u64);
@@ -259,16 +252,9 @@ async fn handle_thread_reaction_remove_from_dm(
             }
         };
 
-    let dm_message_id = if message_ids.inbox_message_id.is_some() {
-        match message_ids.dm_message_id {
-            Some(id) => id,
-            None => return Ok(()),
-        }
-    } else {
-        match message_ids.dm_message_id {
-            Some(id) => id,
-            None => return Ok(()),
-        }
+    let dm_message_id = match message_ids.dm_message_id {
+        Some(id) => id,
+        None => return Ok(()),
     };
 
     let user = UserId::new(user_id as u64);

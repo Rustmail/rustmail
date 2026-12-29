@@ -49,30 +49,34 @@ impl EventHandler for InteractionHandler {
                         return;
                     }
                 }
-                if let Err(..) =
-                    handle_feature_component_interaction(&ctx, &self.config, &comp).await
+                if handle_feature_component_interaction(&ctx, &self.config, &comp)
+                    .await
+                    .is_err()
                 {
                     return;
                 }
-                if let Err(..) =
-                    handle_thread_component_interaction(&ctx, &self.config, &mut comp).await
+                if handle_thread_component_interaction(&ctx, &self.config, &mut comp)
+                    .await
+                    .is_err()
                 {
                     return;
                 }
-                if let Err(..) = handle_command_component_interaction(
+                if handle_command_component_interaction(
                     &ctx,
                     &self.config,
                     &mut comp,
                     self.pagination.clone(),
                 )
                 .await
+                .is_err()
                 {
                     return;
                 }
             }
             Interaction::Modal(mut modal) => {
-                if let Err(..) =
-                    handle_thread_modal_interaction(&ctx, &self.config, &mut modal).await
+                if handle_thread_modal_interaction(&ctx, &self.config, &mut modal)
+                    .await
+                    .is_err()
                 {
                     return;
                 }

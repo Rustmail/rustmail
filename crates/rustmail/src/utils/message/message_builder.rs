@@ -87,11 +87,19 @@ impl<'a> MessageBuilder<'a> {
         self
     }
 
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn as_user(mut self, user_id: UserId, username: String) -> Self {
         self.sender = Some(MessageSender::User { user_id, username });
         self
     }
 
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn as_staff(mut self, user_id: UserId, username: String) -> Self {
         self.sender = Some(MessageSender::Staff {
             user_id,
@@ -103,6 +111,10 @@ impl<'a> MessageBuilder<'a> {
         self
     }
 
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn as_anonymous_staff(mut self, user_id: UserId) -> Self {
         let bot_name = self.ctx.cache.current_user().name.clone();
 
@@ -116,6 +128,10 @@ impl<'a> MessageBuilder<'a> {
         self
     }
 
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn as_system(mut self, user_id: UserId, username: String) -> Self {
         self.sender = Some(MessageSender::System { user_id, username });
         self
@@ -150,11 +166,19 @@ impl<'a> MessageBuilder<'a> {
         self
     }
 
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn to_channel(mut self, channel_id: ChannelId) -> Self {
         self.target = Some(MessageTarget::Channel(channel_id));
         self
     }
 
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn to_user(mut self, user_id: UserId) -> Self {
         self.target = Some(MessageTarget::User(user_id));
         self
@@ -681,10 +705,18 @@ impl<'a> StaffReply<'a> {
         self.is_anonymous = anonymous;
         self
     }
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn to_thread(mut self, channel_id: ChannelId) -> Self {
         self.thread_channel = Some(channel_id);
         self
     }
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn to_user(mut self, user_id: UserId) -> Self {
         self.dm_user_id = Some(user_id);
         self
@@ -906,6 +938,10 @@ impl<'a> UserIncoming<'a> {
             is_anonymous: false,
         }
     }
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "fluent builder method, takes and returns the builder"
+    )]
     pub fn to_thread(mut self, channel_id: ChannelId) -> Self {
         self.thread_channel = Some(channel_id);
         self
