@@ -385,8 +385,10 @@ cargo build --release -p rustmail
 GitHub Actions workflows:
 
 `ci.yml`, on every push and pull request:
-1. Build panel WASM
-2. Build and test the `rustmail` crate
+1. Check formatting
+2. Build panel WASM
+3. Run clippy with warnings denied, on the Rust version pinned in `CLIPPY_TOOLCHAIN`
+4. Build and test the `rustmail` crate
 
 `release-ci.yml`, on `v*` tags:
 1. Build panel WASM
