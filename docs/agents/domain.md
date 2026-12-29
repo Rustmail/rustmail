@@ -22,7 +22,7 @@ If `CONTEXT.md` or `docs/adr/` don't exist, **proceed silently**. Don't flag the
 └── crates/
 ```
 
-Note: `docs/` is otherwise the mdBook user documentation. `docs/adr/` and `docs/agents/` are not listed in `docs/SUMMARY.md`, so they are not published in the book.
+Note: `docs/` is otherwise the Fumadocs site of the user documentation. Only the pages in `docs/content/docs/` are published, so `docs/adr/` and `docs/agents/` are not.
 
 ## Use the glossary's vocabulary
 

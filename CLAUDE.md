@@ -4,9 +4,9 @@ Rustmail is a Discord modmail bot in Rust: one binary runs the bot (serenity), a
 
 ## Docs
 
-- `docs/development/architecture.md`: crates, command system, API, database, background tasks
-- `docs/development/building.md`: panel build, SQLx setup, troubleshooting
-- `docs/development/contributing.md`: steps to add a command, an endpoint, a migration or a language
+- `docs/content/docs/development/architecture.md`: crates, command system, API, database, background tasks
+- `docs/content/docs/development/building.md`: panel build, SQLx setup, troubleshooting
+- `docs/content/docs/development/contributing.md`: steps to add a command, an endpoint, a migration or a language
 
 ## Commands
 
@@ -17,6 +17,7 @@ SQLX_OFFLINE=true cargo clippy --workspace -- -D warnings
 cargo fmt --all --check
 cargo sqlx prepare --workspace             # after changing a `query!`, needs DATABASE_URL on a migrated database
 cargo run -p rustmail -- --help            # lists the environment variable overrides
+pnpm --dir docs install && pnpm --dir docs build   # docs site (Fumadocs), pages in docs/content/docs
 ```
 
 The cargo-husky pre-commit hook runs the tests, `cargo check` and the format check on the working tree, not on the staged content.

@@ -10,4 +10,3 @@ package-lock.json
 bin
 crates/rustmail/static
 crates/rustmail_panel/dist
-/book/

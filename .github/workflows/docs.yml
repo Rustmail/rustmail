@@ -1,0 +1,26 @@
+name: Docs Build
+on:
+  push:
+    paths: &docs_paths
+      - "docs/**"
+      - "!docs/adr/**"
+      - "!docs/agents/**"
+      - "Dockerfile.docs"
+      - ".dockerignore"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths: *docs_paths
+permissions:
+  contents: read
+jobs:
+  build_docs:
+    name: Docs - image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the docs image
+        run: docker build -f Dockerfile.docs -t rustmail-docs .
+
+      - name: Check the nginx configuration
+        run: docker run --rm rustmail-docs nginx -t

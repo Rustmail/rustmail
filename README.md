@@ -60,18 +60,18 @@ The bot creates its SQLite database automatically on first run.
 
 ## Documentation
 
-| Section                                                | Description                     |
-|--------------------------------------------------------|---------------------------------|
-| [Installation](docs/getting-started/installation.md)   | Download and setup instructions |
-| [Configuration](docs/getting-started/configuration.md) | Detailed configuration guide    |
-| [Commands](docs/guides/commands.md)                    | Complete command reference      |
-| [Server Modes](docs/guides/server-modes.md)            | Single vs dual-server setup     |
-| [Web Panel](docs/guides/panel.md)                      | Administration panel guide      |
-| [API Reference](docs/reference/api.md)                 | REST API documentation          |
-| [Docker Deployment](docs/deployment/docker.md)         | Container deployment            |
-| [Architecture](docs/development/architecture.md)       | Technical overview              |
+| Section                                                             | Description                     |
+|---------------------------------------------------------------------|---------------------------------|
+| [Installation](docs/content/docs/getting-started/installation.md)   | Download and setup instructions |
+| [Configuration](docs/content/docs/getting-started/configuration.md) | Detailed configuration guide    |
+| [Commands](docs/content/docs/guides/commands.md)                    | Complete command reference      |
+| [Server Modes](docs/content/docs/guides/server-modes.md)            | Single vs dual-server setup     |
+| [Web Panel](docs/content/docs/guides/panel.md)                      | Administration panel guide      |
+| [API Reference](docs/content/docs/reference/api.md)                 | REST API documentation          |
+| [Docker Deployment](docs/content/docs/deployment/docker.md)         | Container deployment            |
+| [Architecture](docs/content/docs/development/architecture.md)       | Technical overview              |
 
-Full documentation is available in the [docs](docs/) directory or on the [website](https://rustmail-docs.akinat0r.dev).
+Full documentation is available in the [docs](docs/content/docs/) directory or on the [website](https://rustmail-docs.akinat0r.dev).
 
 ---
 
