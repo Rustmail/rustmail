@@ -71,7 +71,6 @@ Commit message prefixes:
 
 - Push your branch to your fork
 - Open a pull request against `main`
-- Fill out the PR template
 - Wait for review
 
 ---
@@ -91,28 +90,6 @@ let thread_id: u64 = message.channel_id.get();
 
 // Also acceptable when obvious
 let content = message.content.clone();
-```
-
-### Documentation
-
-- Document public APIs with doc comments
-- Include examples for complex functions
-- Keep comments current with code
-
-```rust
-/// Creates a new ticket for the specified user.
-///
-/// # Arguments
-///
-/// * `user_id` - Discord user ID
-/// * `initial_message` - Optional first message content
-///
-/// # Returns
-///
-/// The created thread's channel ID.
-pub async fn create_ticket(user_id: u64, initial_message: Option<&str>) -> Result<u64> {
-    // ...
-}
 ```
 
 ---
@@ -140,7 +117,7 @@ See [Architecture](architecture.md#commands-system) for what the dispatchers han
 1. Create migration in `migrations/`
 2. Update relevant structs in `crates/rustmail/src/db/repr.rs`
 3. Add database functions in `crates/rustmail/src/db/operations/`
-4. Test migration up and down
+4. Test the migration
 
 ---
 
@@ -192,7 +169,7 @@ mod tests {
 
 ### Integration Tests
 
-For tests requiring multiple components, use `tests/` directory.
+There are none yet. Once there are some, tests requiring multiple components go in a `tests/` directory.
 
 ### Running Specific Tests
 
@@ -220,7 +197,9 @@ cargo test -- --nocapture
 
 ### Updating Translations
 
-- Keep all languages in sync
+Only English and French are fully translated. The other languages fall back to the configured fallback language for missing messages.
+
+- Keep English and French in sync
 - Use English as the source
 - Maintain consistency in terminology
 
@@ -265,4 +244,3 @@ By contributing, you agree that your contributions will be licensed under the AG
 Contributors are recognized in:
 - Git history
 - Release notes for significant contributions
-- README acknowledgments for major features
