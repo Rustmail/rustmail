@@ -225,7 +225,7 @@ cross build -p rustmail --release --target aarch64-unknown-linux-gnu
 
 ## Docker Build
 
-The `Dockerfile` does not compile Rustmail: it copies a prebuilt Linux binary from `bin/<arch>/rustmail` (`amd64` or `arm64`). The image is based on Debian bookworm, so the binary must run with glibc 2.36 or be a static musl build. Put your binary there, then build the image locally:
+The `Dockerfile` does not compile Rustmail: it copies a prebuilt Linux binary from `bin/<arch>/rustmail` (`amd64` or `arm64`). The binary must run with the glibc of the Debian release named in the `Dockerfile`, or be a static musl build. Put your binary there, then build the image locally:
 
 ```bash
 mkdir -p bin/amd64
