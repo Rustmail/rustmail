@@ -203,6 +203,13 @@ jobs:
           echo "=== amd64 ===" && file bin/amd64/rustmail
           echo "=== arm64 ===" && file bin/arm64/rustmail
 
+      - name: Check that the image starts
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --load -t "rustmail:check-$arch" .
+            docker run --rm --platform "linux/$arch" "rustmail:check-$arch" --version
+          done
+
       - name: Extract metadata for Docker
         id: meta
         uses: docker/metadata-action@v5
