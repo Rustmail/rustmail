@@ -32,3 +32,17 @@ The cargo-husky pre-commit hook runs the tests, `cargo check` and the format che
 
 - No code comments and no doc comments: make intent clear through names and types.
 - Commits: `type(scope): message`, subject line only, no body. Never add a `Co-Authored-By` line or any AI attribution.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `Rustmail/rustmail`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `CONTEXT.md` plus `docs/adr/`, both created lazily. See `docs/agents/domain.md`.
