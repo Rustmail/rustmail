@@ -1,0 +1,9 @@
+{
+  "title": "User Guides",
+  "pages": [
+    "commands",
+    "server-modes",
+    "tickets",
+    "panel"
+  ]
+}

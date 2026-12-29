@@ -1,0 +1,16 @@
+{
+  "title": "Rustmail",
+  "pages": [
+    "index",
+    "---Getting Started---",
+    "...getting-started",
+    "---User Guides---",
+    "...guides",
+    "---Deployment---",
+    "...deployment",
+    "---Reference---",
+    "...reference",
+    "---Development---",
+    "...development"
+  ]
+}
