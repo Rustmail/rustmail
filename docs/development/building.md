@@ -37,12 +37,12 @@ The build also calls `wasm-opt` (from [Binaryen](https://github.com/WebAssembly/
 
 **Debian/Ubuntu:**
 ```bash
-apt-get install build-essential pkg-config libssl-dev
+apt-get install build-essential pkg-config
 ```
 
 **Fedora:**
 ```bash
-dnf install gcc openssl-devel
+dnf install gcc
 ```
 
 **macOS:**
@@ -245,24 +245,6 @@ docker buildx build \
 
 ## Troubleshooting
 
-### OpenSSL Errors
-
-```
-error: failed to run custom build command for `openssl-sys`
-```
-
-Install OpenSSL development files:
-```bash
-# Debian/Ubuntu
-apt-get install libssl-dev
-
-# Fedora
-dnf install openssl-devel
-
-# macOS
-brew install openssl
-```
-
 ### Trunk Not Found
 
 ```bash
@@ -300,7 +282,7 @@ SQLX_OFFLINE=true cargo build -p rustmail
 
 Or point `DATABASE_URL` to a migrated database:
 ```bash
-cargo install sqlx-cli
+cargo install sqlx-cli --no-default-features --features sqlite
 mkdir -p db
 export DATABASE_URL="sqlite://./db/db.sqlite"
 cargo sqlx database create

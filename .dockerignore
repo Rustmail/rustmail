@@ -2,9 +2,6 @@
 .gitignore
 .github
 
-rustmail/*
-rustmail_panel/
-rustmail_types/
 target/
 **/Cargo.toml
 **/Cargo.lock
