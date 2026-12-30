@@ -249,7 +249,9 @@ values.
 
 #### GET /api/bot/tickets
 
-List tickets with pagination and filtering.
+List tickets with pagination and filtering. Requires the `ManageTickets` permission.
+
+Only tickets in Discord categories you can view are returned: the current one for open tickets, the one recorded at closure for closed tickets. Super admins and server admins get every ticket, including those with no known category.
 
 **Query Parameters:**
 
@@ -537,7 +539,7 @@ List granted panel permissions.
 - `ViewPanel` - Can access the panel
 - `ManageBot` - Can start/stop/restart the bot
 - `ManageConfig` - Can edit configuration
-- `ManageTickets` - Can manage tickets
+- `ManageTickets` - Can read tickets and their transcripts
 - `ManageApiKeys` - Can create/revoke API keys
 - `ManagePermissions` - Can grant/revoke permissions
 

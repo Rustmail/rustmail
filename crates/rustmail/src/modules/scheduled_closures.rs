@@ -2,7 +2,9 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::utils::*;
 use chrono::Utc;
-use serenity::all::{Channel, ChannelId, Context, PermissionOverwriteType, RoleId, UserId};
+use serenity::all::{
+    ChannelId, Context, GuildChannel, Http, PermissionOverwriteType, RoleId, UserId,
+};
 use sqlx::SqlitePool;
 use std::sync::LazyLock;
 use tokio::time::{Duration, sleep};
@@ -62,12 +64,13 @@ async fn execute_scheduled_closure(
     closure: &ScheduledClosure,
     pool: &SqlitePool,
 ) {
+    let snapshot = closing_snapshot(&ctx.http, &thread.channel_id, closure).await;
     let closed = match close_thread(
         &thread.id,
         &closure.closed_by,
-        &closure.category_id,
-        &closure.category_name,
-        closure.required_permissions.parse::<u64>().unwrap_or(0),
+        &snapshot.category_id,
+        &snapshot.category_name,
+        snapshot.required_permissions,
         pool,
     )
     .await
@@ -148,6 +151,7 @@ pub async fn hydrate_scheduled_closures(ctx: &Context, config: &Config) {
     }
 }
 
+#[derive(Default)]
 pub struct ChannelSnapshot {
     pub category_id: String,
     pub category_name: String,
@@ -155,28 +159,21 @@ pub struct ChannelSnapshot {
 }
 
 impl ChannelSnapshot {
-    pub fn empty() -> Self {
-        Self {
-            category_id: String::new(),
-            category_name: String::new(),
-            required_permissions: 0,
-        }
+    pub async fn take(http: &Http, channel_id: ChannelId) -> Option<Self> {
+        let channel = channel_id.to_channel(http).await.ok()?.guild()?;
+        Some(Self::of(http, &channel).await)
     }
 
-    pub async fn take(ctx: &Context, channel_id: ChannelId) -> Self {
-        let Ok(Channel::Guild(channel)) = channel_id.to_channel(&ctx.http).await else {
-            return Self::empty();
-        };
-
+    pub async fn of(http: &Http, channel: &GuildChannel) -> Self {
         let guild_id = channel.guild_id;
         let category_name = match channel.parent_id {
-            Some(parent_id) => parent_id.name(&ctx.http).await.unwrap_or_default(),
+            Some(parent_id) => parent_id.name(http).await.unwrap_or_default(),
             None => String::new(),
         };
 
         let everyone_role_id = RoleId::new(guild_id.get());
         let mut required_permissions = guild_id
-            .to_partial_guild(&ctx.http)
+            .to_partial_guild(http)
             .await
             .ok()
             .and_then(|g| g.roles.get(&everyone_role_id).map(|r| r.permissions.bits()))
@@ -196,5 +193,103 @@ impl ChannelSnapshot {
             category_name,
             required_permissions,
         }
+    }
+}
+
+async fn closing_snapshot(
+    http: &Http,
+    channel_id: &str,
+    closure: &ScheduledClosure,
+) -> ChannelSnapshot {
+    let current = match channel_id.parse::<u64>() {
+        Ok(id) if id != 0 => ChannelSnapshot::take(http, ChannelId::new(id)).await,
+        _ => None,
+    };
+    current.unwrap_or_else(|| ChannelSnapshot {
+        category_id: closure.category_id.clone(),
+        category_name: closure.category_name.clone(),
+        required_permissions: closure.required_permissions.parse().unwrap_or(0),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::FakeDiscord;
+    use serenity::all::Permissions;
+
+    fn closure_scheduled_in(category: ChannelId) -> ScheduledClosure {
+        ScheduledClosure {
+            thread_id: "ticket".to_string(),
+            close_at: 0,
+            silent: false,
+            closed_by: "staff".to_string(),
+            category_id: category.to_string(),
+            category_name: "scheduled".to_string(),
+            required_permissions: "0".to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_ticket_channel_records_its_discord_category() {
+        let discord = FakeDiscord::start().await;
+        let support = discord.add_role(Permissions::empty());
+        let category = discord.add_category_visible_to(support);
+        let channel = discord.add_ticket_channel(Some(category));
+
+        let snapshot = ChannelSnapshot::take(&discord.http, channel).await.unwrap();
+
+        assert_eq!(snapshot.category_id, category.to_string());
+        assert_eq!(snapshot.category_name, format!("category-{category}"));
+    }
+
+    #[tokio::test]
+    async fn a_deleted_ticket_channel_still_records_its_discord_category() {
+        let discord = FakeDiscord::start().await;
+        let support = discord.add_role(Permissions::empty());
+        let category = discord.add_category_visible_to(support);
+        let channel_id = discord.add_ticket_channel(Some(category));
+        let channel = channel_id
+            .to_channel(&discord.http)
+            .await
+            .unwrap()
+            .guild()
+            .unwrap();
+        discord.delete_channel(channel_id);
+
+        let snapshot = ChannelSnapshot::of(&discord.http, &channel).await;
+
+        assert_eq!(snapshot.category_id, category.to_string());
+        assert_eq!(snapshot.category_name, format!("category-{category}"));
+    }
+
+    #[tokio::test]
+    async fn a_scheduled_closure_records_the_discord_category_the_ticket_was_moved_to() {
+        let discord = FakeDiscord::start().await;
+        let support = discord.add_role(Permissions::empty());
+        let old_category = discord.add_category_visible_to(support);
+        let new_category = discord.add_category_visible_to(support);
+        let channel = discord.add_ticket_channel(Some(old_category));
+        let closure = closure_scheduled_in(old_category);
+        discord.move_channel(channel, new_category);
+
+        let snapshot = closing_snapshot(&discord.http, &channel.to_string(), &closure).await;
+
+        assert_eq!(snapshot.category_id, new_category.to_string());
+    }
+
+    #[tokio::test]
+    async fn a_scheduled_closure_keeps_the_last_known_discord_category_without_a_channel() {
+        let discord = FakeDiscord::start().await;
+        let support = discord.add_role(Permissions::empty());
+        let category = discord.add_category_visible_to(support);
+        let channel = discord.add_ticket_channel(Some(category));
+        let closure = closure_scheduled_in(category);
+        discord.delete_channel(channel);
+
+        let snapshot = closing_snapshot(&discord.http, &channel.to_string(), &closure).await;
+
+        assert_eq!(snapshot.category_id, category.to_string());
+        assert_eq!(snapshot.category_name, "scheduled");
     }
 }

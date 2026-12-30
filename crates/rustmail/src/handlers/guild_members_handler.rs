@@ -2,8 +2,9 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::features::*;
 use crate::prelude::i18n::*;
+use crate::prelude::modules::*;
 use crate::prelude::utils::*;
-use serenity::all::{ButtonStyle, Channel, Member, PermissionOverwriteType, RoleId};
+use serenity::all::{ButtonStyle, Member};
 use serenity::{
     all::{Context, EventHandler, GuildId, User},
     async_trait,
@@ -102,51 +103,16 @@ impl EventHandler for GuildMembersHandler {
         }
 
         let closed_by = "user_left_server".to_string();
-        let category_id = match channel_id.to_channel(&ctx.http).await {
-            Ok(channel) => match channel.category() {
-                Some(category) => category.id.to_string(),
-                None => String::new(),
-            },
-            _ => String::new(),
-        };
-        let category_name = match channel_id.to_channel(&ctx.http).await {
-            Ok(channel) => match channel.category() {
-                Some(category) => category.name.clone(),
-                None => String::new(),
-            },
-            _ => String::new(),
-        };
-
-        let required_permissions = match channel_id.to_channel(&ctx.http).await {
-            Ok(Channel::Guild(guild_channel)) => {
-                let guild_id = guild_channel.guild_id;
-                let guild = guild_id.to_partial_guild(&ctx.http).await.ok();
-
-                let everyone_role_id = RoleId::new(guild_id.get());
-
-                let mut perms = guild
-                    .and_then(|g| g.roles.get(&everyone_role_id).map(|r| r.permissions.bits()))
-                    .unwrap_or(0u64);
-
-                for overwrite in &guild_channel.permission_overwrites {
-                    if let PermissionOverwriteType::Role(_) = overwrite.kind {
-                        let allow = overwrite.allow.bits();
-                        let deny = overwrite.deny.bits();
-                        perms = (perms & !deny) | allow;
-                    }
-                }
-
-                perms
-            }
-            _ => 0u64,
-        };
+        let snapshot = ChannelSnapshot::take(&ctx.http, channel_id)
+            .await
+            .unwrap_or_default();
 
         if let Err(e) = close_thread(
             &thread.id,
             &closed_by,
-            &category_id,
-            &category_name,
-            required_permissions,
+            &snapshot.category_id,
+            &snapshot.category_name,
+            snapshot.required_permissions,
             pool,
         )
         .await

@@ -148,7 +148,9 @@ async fn schedule_closure(
         .reply_translated(config, close_key, Some(&params))
         .await;
 
-    let snapshot = ChannelSnapshot::take(invocation.ctx(), invocation.channel_id()).await;
+    let snapshot = ChannelSnapshot::take(&invocation.ctx().http, invocation.channel_id())
+        .await
+        .unwrap_or_default();
     let close_at = Utc::now().timestamp() + delay.as_secs() as i64;
 
     if let Err(e) = upsert_scheduled_closure(
@@ -189,7 +191,9 @@ async fn close_now(
     let user_still_member = community_guild_id.member(&ctx.http, user_id).await.is_ok();
     let silent = silent || is_thread_silent(&thread.id, pool).await;
 
-    let snapshot = ChannelSnapshot::take(ctx, invocation.channel_id()).await;
+    let snapshot = ChannelSnapshot::take(&ctx.http, invocation.channel_id())
+        .await
+        .unwrap_or_default();
 
     if user_still_member && !silent {
         let _ = MessageBuilder::system_message(ctx, config)

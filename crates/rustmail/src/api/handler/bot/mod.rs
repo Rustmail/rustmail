@@ -6,6 +6,8 @@ pub mod statistics;
 pub mod status;
 pub mod stop;
 pub mod tickets;
+#[cfg(test)]
+mod tickets_tests;
 pub mod version;
 
 pub use config::*;

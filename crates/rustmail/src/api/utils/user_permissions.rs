@@ -1,7 +1,5 @@
 use crate::prelude::api::*;
-use serenity::all::{
-    ChannelId, GuildId, Http, PermissionOverwriteType, Permissions, RoleId, UserId,
-};
+use serenity::all::{ChannelId, GuildId, Http, Permissions, UserId};
 use std::sync::Arc;
 
 pub async fn is_admin_or_owner(user_id: &str, guild_id: u64, bot_http: Arc<Http>) -> bool {
@@ -70,62 +68,9 @@ pub async fn get_user_permissions_in_category(
         Err(_) => return None,
     };
 
-    let guild_roles = match guild_id_obj.roles(bot_http.clone()).await {
-        Ok(roles) => roles,
-        Err(_) => return None,
-    };
-
-    let category = match channel_id.to_channel(bot_http.clone()).await {
-        Ok(channel) => match channel.guild() {
-            Some(guild_channel) => guild_channel,
-            None => return None,
-        },
-        Err(_) => return None,
-    };
-
-    let everyone_role_id = RoleId::new(guild_id_obj.get());
-    let mut permissions = guild_roles
-        .get(&everyone_role_id)
-        .map(|r| r.permissions.bits())
-        .unwrap_or(0u64);
-
-    for overwrite in &category.permission_overwrites {
-        if let PermissionOverwriteType::Role(role_id) = overwrite.kind
-            && role_id == everyone_role_id
-        {
-            let deny = overwrite.deny.bits();
-            let allow = overwrite.allow.bits();
-            permissions = (permissions & !deny) | allow;
-            break;
-        }
-    }
-
-    let mut combined_allow = 0u64;
-    let mut combined_deny = 0u64;
-
-    for role_id in &member.roles {
-        for overwrite in &category.permission_overwrites {
-            if let PermissionOverwriteType::Role(overwrite_role_id) = overwrite.kind
-                && overwrite_role_id == *role_id
-            {
-                combined_allow |= overwrite.allow.bits();
-                combined_deny |= overwrite.deny.bits();
-            }
-        }
-    }
-
-    permissions = (permissions & !combined_deny) | combined_allow;
-
-    for overwrite in &category.permission_overwrites {
-        if let PermissionOverwriteType::Member(member_id) = overwrite.kind
-            && member_id == user_id_obj
-        {
-            let deny = overwrite.deny.bits();
-            let allow = overwrite.allow.bits();
-            permissions = (permissions & !deny) | allow;
-            break;
-        }
-    }
+    let guild = guild_id_obj.to_partial_guild(bot_http.clone()).await.ok()?;
+    let category = channel_id.to_channel(bot_http).await.ok()?.guild()?;
+    let permissions = guild.user_permissions_in(&category, &member).bits();
 
     cache.insert(cache_key, permissions).await;
     Some(permissions)
