@@ -1,6 +1,6 @@
 use crate::prelude::config::*;
 use crate::prelude::db::*;
-use crate::prelude::utils::*;
+use crate::prelude::modules::*;
 use async_trait::async_trait;
 use serenity::all::{Context, GuildChannel, Message};
 use serenity::client::EventHandler;
@@ -42,17 +42,14 @@ impl EventHandler for GuildHandler {
             };
 
             let closed_by = "deleted_by_client".to_string();
-            let category_id = get_category_id_from_guild_channel(&ctx, &channel).await;
-            let category_name = get_category_name_from_guild_channel(&ctx, &channel).await;
-            let required_permissions =
-                get_required_permissions_channel_from_guild_channel(&ctx, &channel).await;
+            let snapshot = ChannelSnapshot::of(&ctx.http, &channel).await;
 
             match close_thread(
                 &thread.id,
                 &closed_by,
-                &category_id,
-                &category_name,
-                required_permissions,
+                &snapshot.category_id,
+                &snapshot.category_name,
+                snapshot.required_permissions,
                 pool,
             )
             .await

@@ -54,9 +54,11 @@ async fn schedule_inactive_closures(ctx: &Context, config: &Config, timeout_minu
     for thread in threads {
         let snapshot = match thread.channel_id.parse::<u64>() {
             Ok(channel_id) if channel_id != 0 => {
-                ChannelSnapshot::take(ctx, ChannelId::new(channel_id)).await
+                ChannelSnapshot::take(&ctx.http, ChannelId::new(channel_id))
+                    .await
+                    .unwrap_or_default()
             }
-            _ => ChannelSnapshot::empty(),
+            _ => ChannelSnapshot::default(),
         };
         let close_at = Utc::now().timestamp();
 
