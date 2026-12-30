@@ -30,6 +30,8 @@ mod modules;
 mod panel_commands;
 mod prelude;
 mod setup;
+#[cfg(test)]
+mod test_support;
 mod types;
 mod utils;
 
