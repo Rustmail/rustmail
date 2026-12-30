@@ -29,9 +29,17 @@ pub fn create_bot_router(bot_state: Arc<Mutex<BotState>>) -> Router<Arc<Mutex<Bo
             },
         ));
 
+    let manage_tickets_routes = Router::new()
+        .route("/tickets", get(handle_tickets_bot))
+        .layer(axum::middleware::from_fn_with_state(
+            bot_state.clone(),
+            move |state, jar, req, next| {
+                require_panel_permission(state, jar, req, next, PanelPermission::ManageTickets)
+            },
+        ));
+
     let view_routes = Router::new()
         .route("/status", get(handle_status_bot))
-        .route("/tickets", get(handle_tickets_bot))
         .route("/config", get(handle_get_config))
         .route("/statistics", get(handle_statistics))
         .route("/profile", get(handle_get_profile))
@@ -46,6 +54,7 @@ pub fn create_bot_router(bot_state: Arc<Mutex<BotState>>) -> Router<Arc<Mutex<Bo
     Router::new()
         .merge(manage_bot_routes)
         .merge(manage_config_routes)
+        .merge(manage_tickets_routes)
         .merge(view_routes)
         .layer(axum::middleware::from_fn_with_state(
             bot_state,

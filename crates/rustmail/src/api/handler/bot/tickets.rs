@@ -95,10 +95,10 @@ pub async fn handle_tickets_bot(
         );
     };
 
-    let (guild_id, bot_http) = {
+    let (config, bot_http) = {
         let state_lock = bot_state.lock().await;
-        let guild_id = match &state_lock.config {
-            Some(config) => config.bot.get_staff_guild_id(),
+        let config = match &state_lock.config {
+            Some(config) => config.clone(),
             None => {
                 return (
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -119,10 +119,10 @@ pub async fn handle_tickets_bot(
                 );
             }
         };
-        (guild_id, bot_http)
+        (config, bot_http)
     };
 
-    let is_admin = is_admin_or_owner(&user_id, guild_id, bot_http.clone()).await;
+    let reader = TicketReader::new(user_id, &config, bot_http).await;
 
     if let Some(id) = params.id {
         let thread = match sqlx::query!(
@@ -240,37 +240,20 @@ pub async fn handle_tickets_bot(
             messages,
         };
 
-        if !is_admin
-            && let Some(ref category_id) = complete.category_id
-            && !category_id.is_empty()
-        {
-            match get_user_permissions_in_category(
-                &user_id,
-                guild_id,
-                category_id,
-                bot_http.clone(),
+        if !reader
+            .can_read(
+                complete.status,
+                &complete.channel_id,
+                complete.category_id.as_deref(),
             )
             .await
-            {
-                Some(perms) => {
-                    if !can_view_channel(perms) {
-                        return (
-                            StatusCode::FORBIDDEN,
-                            Json(serde_json::json!({
-                                "error": "You don't have permission to view this ticket"
-                            })),
-                        );
-                    }
-                }
-                None => {
-                    return (
-                        StatusCode::FORBIDDEN,
-                        Json(serde_json::json!({
-                            "error": "Failed to check permissions"
-                        })),
-                    );
-                }
-            }
+        {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({
+                    "error": "You don't have permission to view this ticket"
+                })),
+            );
         }
 
         return (StatusCode::OK, Json(serde_json::json!(complete)));
@@ -486,37 +469,19 @@ pub async fn handle_tickets_bot(
         });
     }
 
-    let filtered_threads = if is_admin {
-        threads
-    } else {
-        let mut filtered = Vec::new();
-        for thread in threads {
-            let can_view = if let Some(ref category_id) = thread.category_id {
-                if category_id.is_empty() {
-                    true
-                } else {
-                    match get_user_permissions_in_category(
-                        &user_id,
-                        guild_id,
-                        category_id,
-                        bot_http.clone(),
-                    )
-                    .await
-                    {
-                        Some(perms) => can_view_channel(perms),
-                        None => false,
-                    }
-                }
-            } else {
-                true
-            };
-
-            if can_view {
-                filtered.push(thread);
-            }
+    let mut filtered_threads = Vec::new();
+    for thread in threads {
+        if reader
+            .can_read(
+                thread.status,
+                &thread.channel_id,
+                thread.category_id.as_deref(),
+            )
+            .await
+        {
+            filtered_threads.push(thread);
         }
-        filtered
-    };
+    }
 
     let filtered_total = filtered_threads.len() as i64;
     let filtered_total_pages = (filtered_total as f64 / page_size as f64).ceil() as i64;
