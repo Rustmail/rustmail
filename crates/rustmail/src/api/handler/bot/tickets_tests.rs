@@ -286,3 +286,24 @@ async fn manage_tickets_reads_closed_tickets_only_with_access_to_their_discord_c
     assert!(panel.list_tickets(outsider, 0).await.is_empty());
     panel.db.cleanup().await;
 }
+
+#[tokio::test]
+async fn access_to_a_discord_category_can_come_from_the_role_itself() {
+    let panel = Panel::start().await;
+    let support = panel.discord.add_role(Permissions::VIEW_CHANNEL);
+    let category = panel.discord.add_category_without_overwrites();
+    let ticket = panel
+        .open_ticket(panel.discord.add_ticket_channel(Some(category)))
+        .await;
+    let supporter = panel.discord.add_member(&[support]);
+    let outsider = panel.discord.add_member(&[]);
+    panel.grant(supporter, PanelPermission::ManageTickets).await;
+    panel.grant(outsider, PanelPermission::ManageTickets).await;
+
+    assert_eq!(
+        panel.read_ticket(outsider, &ticket).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(panel.read_ticket(supporter, &ticket).await, StatusCode::OK);
+    panel.db.cleanup().await;
+}
