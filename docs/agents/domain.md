@@ -2,20 +2,20 @@
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.
 
-This is a **single-context** repo: one `CONTEXT.md` and one `docs/adr/` at the repo root, covering the whole Cargo workspace (`crates/rustmail`, `crates/rustmail_panel`, `crates/rustmail_types`).
+This is a **single-context** repo: one `GLOSSARY.md` and one `docs/adr/` at the repo root, covering the whole Cargo workspace (`crates/rustmail`, `crates/rustmail_panel`, `crates/rustmail_types`).
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root: the domain glossary.
+- **`GLOSSARY.md`** at the repo root: the domain glossary.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
-If `CONTEXT.md` or `docs/adr/` don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
+If `GLOSSARY.md` or `docs/adr/` don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
 ## File structure
 
 ```
 /
-├── CONTEXT.md
+├── GLOSSARY.md
 ├── docs/adr/
 │   ├── 0001-some-decision.md
 │   └── 0002-another-decision.md
@@ -26,7 +26,7 @@ Note: `docs/` is otherwise the Fumadocs site of the user documentation. Only the
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
