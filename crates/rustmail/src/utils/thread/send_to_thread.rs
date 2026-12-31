@@ -8,8 +8,7 @@ use chrono::Utc;
 use serenity::all::{ChannelId, Context, CreateAttachment, GuildId, Message, UserId};
 use std::collections::HashMap;
 
-fn extract_message_content_with_media(msg: &Message) -> (String, Vec<String>) {
-    let content = msg.content.clone();
+fn incoming_media_urls(msg: &Message) -> Vec<String> {
     let mut attachment_urls = Vec::new();
 
     for attachment in &msg.attachments {
@@ -32,7 +31,17 @@ fn extract_message_content_with_media(msg: &Message) -> (String, Vec<String>) {
         }
     }
 
-    (content, attachment_urls)
+    attachment_urls
+}
+
+async fn download_incoming_media(msg: &Message) -> Vec<CreateAttachment> {
+    let urls = incoming_media_urls(msg);
+
+    futures::future::join_all(urls.iter().map(|url| download_attachment(url)))
+        .await
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 async fn download_attachment(url: &str) -> Option<CreateAttachment> {
@@ -115,18 +124,7 @@ pub async fn send_to_thread(
             .await;
     }
 
-    let (content, attachment_urls) = extract_message_content_with_media(msg);
-
-    let download_futures: Vec<_> = attachment_urls
-        .iter()
-        .map(|url| download_attachment(url))
-        .collect();
-
-    let attachments: Vec<CreateAttachment> = futures::future::join_all(download_futures)
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
+    let attachments = download_incoming_media(msg).await;
 
     let thread_id = match get_thread_id_by_user_id(msg.author.id, pool).await {
         Some(thread_id) => thread_id,
@@ -149,7 +147,7 @@ pub async fn send_to_thread(
 
     let builder = MessageBuilder::begin_user_incoming(ctx, config, thread_id.clone(), msg)
         .to_thread(channel_id)
-        .content(content)
+        .content(msg.content.clone())
         .add_attachments(attachments)
         .anonymous(is_anonymous);
 
