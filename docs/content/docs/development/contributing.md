@@ -1,6 +1,6 @@
 ---
 title: Contributing Guide
-description: Contribution guidelines
+description: Contribute to Rustmail, an open source Discord modmail bot. Workflow, code style, tests, translations, and how to add a command or an API endpoint.
 ---
 
 Thank you for your interest in contributing to Rustmail. This guide explains how to contribute effectively.

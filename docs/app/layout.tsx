@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { Provider } from '@/components/provider';
-import { appName } from '@/lib/shared';
+import { appName, siteUrl } from '@/lib/shared';
 import './global.css';
 
 export const metadata: Metadata = {
-  title: { default: appName, template: `%s | ${appName}` },
-  icons: '/static/logo.svg',
+  metadataBase: new URL(siteUrl),
+  title: { default: appName, template: `%s | ${appName} Discord modmail bot` },
 };
 
 export default function Layout({ children }: LayoutProps<'/'>) {

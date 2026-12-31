@@ -1,6 +1,6 @@
 ---
 title: REST API Reference
-description: HTTP endpoints for integrations
+description: Use the Rustmail REST API to open Discord tickets from your website or another bot. API keys, endpoints, request examples and error codes.
 ---
 
 Rustmail exposes a REST API on port 3002 for external integrations and the web panel.

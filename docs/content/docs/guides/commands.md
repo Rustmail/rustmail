@@ -1,6 +1,6 @@
 ---
 title: Commands Reference
-description: Complete reference for all slash and text commands
+description: Every Rustmail slash and text command with its syntax. Reply to tickets, close them, use snippets, set reminders, manage categories and staff.
 ---
 
 Rustmail provides both slash commands and text commands. Text commands use a configurable prefix (default: `!`).

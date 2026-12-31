@@ -1,6 +1,6 @@
 ---
 title: Production Deployment
-description: Best practices for production environments
+description: Run Rustmail in production. System requirements, HTTPS, firewall, process management, monitoring, SQLite backups and log rotation.
 ---
 
 Best practices and recommendations for running Rustmail in production.

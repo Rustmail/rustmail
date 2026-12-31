@@ -1,6 +1,6 @@
 ---
 title: Docker Deployment
-description: Container-based deployment
+description: Run your Discord modmail bot with Docker or Docker Compose. Volumes, ports, reverse proxy with Traefik, Nginx Proxy Manager or Caddy, backups and updates.
 ---
 
 This guide covers running Rustmail in Docker containers.

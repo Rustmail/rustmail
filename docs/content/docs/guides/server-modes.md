@@ -1,6 +1,6 @@
 ---
 title: Server Modes
-description: Single-server vs dual-server architecture
+description: Keep modmail tickets in your community server or in a separate staff server. What each mode changes, how to set it up and how to switch.
 ---
 
 Rustmail supports two operating modes to fit different community structures.

@@ -1,9 +1,11 @@
 ---
 title: Rustmail Documentation
-description: Documentation for Rustmail, a Discord modmail bot
+description: Install, configure and use Rustmail, a self-hosted Discord modmail bot with a web panel and a REST API. Guides, command list and configuration reference.
 ---
 
-Welcome to the Rustmail documentation. This guide covers installation, configuration, usage, and development of the Rustmail Discord modmail bot.
+[Rustmail](https://rustmail.akinat0r.dev) is a self-hosted modmail bot for Discord: users send a DM to the bot, and staff answer from a private channel. This documentation covers its installation, configuration, usage and development.
+
+New to modmail? See [what modmail is and how it differs from a ticket bot](https://rustmail.akinat0r.dev/modmail/).
 
 ---
 
@@ -67,6 +69,7 @@ For contributors and developers:
 
 ## Quick Links
 
+- [Rustmail website](https://rustmail.akinat0r.dev)
 - [GitHub Repository](https://github.com/Rustmail/rustmail)
 - [Discord Support Server](https://discord.gg/9Bzma6SwtW)
 - [Releases](https://github.com/Rustmail/rustmail/releases)
