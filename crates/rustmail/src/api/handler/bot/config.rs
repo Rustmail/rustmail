@@ -52,10 +52,10 @@ pub async fn handle_update_config(
     State(bot_state): State<Arc<Mutex<BotState>>>,
     Json(update): Json<ConfigResponse>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let current_config = {
+    let (current_config, config_path) = {
         let state = bot_state.lock().await;
         match &state.config {
-            Some(c) => c.clone(),
+            Some(c) => (c.clone(), state.config_path.clone()),
             None => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -94,12 +94,12 @@ pub async fn handle_update_config(
         return Err((StatusCode::BAD_REQUEST, e));
     }
 
-    if let Err(e) = save_config_with_backup(&new_config, "config.toml").await {
+    if let Err(e) = save_config_with_backup(&new_config, &config_path).await {
         return Err((StatusCode::INTERNAL_SERVER_ERROR, e));
     }
 
     let mut state = bot_state.lock().await;
-    state.config = load_config("config.toml");
+    state.config = load_config(&config_path);
 
     Ok(Json(serde_json::json!({
         "success": true,

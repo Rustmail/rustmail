@@ -11,6 +11,7 @@ pub struct Panel {
     pub discord: FakeDiscord,
     pub db: TestDb,
     pub url: String,
+    pub config_path: std::path::PathBuf,
 }
 
 impl Panel {
@@ -31,7 +32,10 @@ impl Panel {
         configure(&mut config);
 
         let (command_tx, _) = tokio::sync::mpsc::channel(1);
+        let config_path =
+            std::env::temp_dir().join(format!("rustmail-test-{}.toml", Uuid::new_v4()));
         let state = BotState {
+            config_path: config_path.display().to_string(),
             config: Some(config),
             status: BotStatus::Stopped,
             db_pool: Some(db.pool.clone()),
@@ -43,7 +47,12 @@ impl Panel {
         };
         let url = serve(create_api_router(Arc::new(Mutex::new(state)))).await;
 
-        Self { discord, db, url }
+        Self {
+            discord,
+            db,
+            url,
+            config_path,
+        }
     }
 
     pub async fn grant(&self, user_id: u64, permission: PanelPermission) {

@@ -31,6 +31,7 @@ pub async fn init_bot_state(config_path: &str) -> Arc<Mutex<BotState>> {
     let (command_tx, _command_rx) = tokio::sync::mpsc::channel(32);
 
     let bot_state = BotState {
+        config_path: config_path.to_string(),
         config,
         status: BotStatus::Stopped,
         db_pool: Some(pool),

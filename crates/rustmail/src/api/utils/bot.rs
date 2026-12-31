@@ -21,7 +21,7 @@ pub async fn start_bot(bot_state: Arc<Mutex<BotState>>) -> StartBotResponse {
     let mut state_lock = bot_state.lock().await;
     match state_lock.status {
         BotStatus::Stopped => {
-            state_lock.config = load_config("config.toml");
+            state_lock.config = load_config(&state_lock.config_path);
 
             if state_lock.config.is_none() {
                 return StartBotResponse::Conflict(
