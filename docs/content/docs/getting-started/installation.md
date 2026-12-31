@@ -54,7 +54,7 @@ Download the latest release from [GitHub Releases](https://github.com/Rustmail/r
 
 Available platforms:
 
-- Linux (x86_64)
+- Linux (x86_64, ARM64)
 - Windows (x86_64)
 - macOS (x86_64, ARM64)
 

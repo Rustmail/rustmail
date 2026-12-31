@@ -188,6 +188,7 @@ staff_guild_id = 987654321098765432
 | `de` | German     |
 | `it` | Italian    |
 | `pt` | Portuguese |
+| `nl` | Dutch      |
 | `ru` | Russian    |
 | `zh` | Chinese    |
 | `ja` | Japanese   |
