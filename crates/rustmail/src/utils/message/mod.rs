@@ -1,4 +1,5 @@
 pub mod message_builder;
+pub mod pings;
 pub mod reply_intent;
 
 pub mod ui_components;
@@ -11,5 +12,6 @@ pub mod ui {
 }
 
 pub use message_builder::*;
+pub use pings::*;
 pub use reply_intent::*;
 pub use ui::*;
