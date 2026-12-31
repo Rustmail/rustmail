@@ -78,8 +78,8 @@ An open Ticket whose User has left the community guild. Staff can't reach the Us
 ### Commands
 
 **Command**:
-One action staff can run, written once and available from one or both surfaces.
-_Avoid_: slash command / text command (those are surfaces), handler
+Something built into Rustmail that Staff can run, written once and available from one or both Surfaces.
+_Avoid_: action, slash command / text command (those are surfaces), handler
 
 **Surface**:
 How a command is run: slash (including user/message context menus) or text (the configured prefix, e.g. `!close`).
@@ -91,6 +91,32 @@ _Avoid_: context (clashes with serenity's `Context`), request
 
 **Alias**:
 An extra text name for a Command (`!c` for `close`). Slash commands have no aliases.
+
+### Actions
+
+**External system**:
+A system outside Rustmail that Actions act on.
+_Avoid_: integration, service
+
+**Connection**:
+How Rustmail reaches one External system: its address, authentication and settings.
+_Avoid_: integration, webhook
+
+**Action**:
+Something the server owner defines, which sends a request to an External system about one User.
+_Avoid_: custom command, macro
+
+**Trigger**:
+A way to start an Action: a command, a button, a context menu, a ticket event or the panel.
+_Avoid_: surface (Commands only)
+
+**Run**:
+One execution of an Action, whatever its Trigger.
+_Avoid_: invocation (Commands only), call
+
+**Secret**:
+A value a Connection needs and that Rustmail never shows again once saved.
+_Avoid_: token, key
 
 ### People and access
 
@@ -132,6 +158,14 @@ _Avoid_: panel permission
 - A **Command** is available on one or both **Surfaces**; on text it answers to its name and its **Aliases**.
 - Each **Invocation** runs one **Command** from one **Surface**.
 - Most Commands act on the **Ticket** whose channel they're run in.
+- An **Action** goes through one **Connection**. A **Connection** can serve many **Actions**.
+- An **Action** has one or more **Triggers**. One that Staff start by typing a command is still an **Action**, not a **Command**.
+- An **Action** needs a **Ticket**, unless it is defined to need only a **User**.
+- Each **Run** is started by one **Staff** member, by the **User** in their DMs, or by a ticket event with nobody behind it.
+- A **User** can only run the **Actions** marked for Users, and only about themselves.
+- A **Run** never starts another **Run** by itself: its result can only offer a next **Action**.
+- An **Action**'s own rules can only narrow who among **Staff** may run it.
+- An **External system** never starts a **Run** directly. It can open a **Ticket** or post in one.
 
 ## Flagged ambiguities
 
