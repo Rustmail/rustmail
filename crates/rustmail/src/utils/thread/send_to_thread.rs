@@ -5,8 +5,21 @@ use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
 use crate::types::TicketAuthor;
 use chrono::Utc;
+use futures::future::join_all;
+use reqwest::redirect::Policy;
 use serenity::all::{ChannelId, Context, CreateAttachment, GuildId, Message, UserId};
 use std::collections::HashMap;
+use std::time::Duration;
+
+struct DownloadLimits {
+    max_bytes: usize,
+    timeout: Duration,
+}
+
+const LINK_PREVIEW_LIMITS: DownloadLimits = DownloadLimits {
+    max_bytes: 20 * 1024 * 1024,
+    timeout: Duration::from_secs(15),
+};
 
 fn is_animated_image(url: &str) -> bool {
     url.contains(".gif") || url.contains("tenor.com") || url.contains("giphy.com")
@@ -27,46 +40,57 @@ fn link_preview_urls(msg: &Message) -> Vec<&str> {
 }
 
 async fn download_incoming_media(msg: &Message) -> Vec<CreateAttachment> {
-    let urls = msg
-        .attachments
-        .iter()
-        .map(|attachment| attachment.url.as_str())
-        .chain(link_preview_urls(msg));
+    let attachments = join_all(
+        msg.attachments
+            .iter()
+            .map(|attachment| download_attachment(&attachment.url)),
+    );
+    let link_previews = join_all(
+        link_preview_urls(msg)
+            .into_iter()
+            .map(|url| download_link_preview(url, &LINK_PREVIEW_LIMITS)),
+    );
 
-    futures::future::join_all(urls.map(download_attachment))
-        .await
+    let (attachments, link_previews) = tokio::join!(attachments, link_previews);
+    attachments
         .into_iter()
+        .chain(link_previews)
         .flatten()
         .collect()
 }
 
-async fn download_attachment(url: &str) -> Option<CreateAttachment> {
-    match reqwest::get(url).await {
-        Ok(response) => match response.bytes().await {
-            Ok(bytes) => {
-                let filename = if let Some(last_slash) = url.rfind('/') {
-                    let name_part = &url[last_slash + 1..];
-                    if let Some(question_mark) = name_part.find('?') {
-                        &name_part[..question_mark]
-                    } else {
-                        name_part
-                    }
-                } else {
-                    "attachment"
-                };
-
-                let clean_filename = if filename.is_empty() || filename == "attachment" {
-                    "attachment"
-                } else {
-                    filename
-                };
-
-                Some(CreateAttachment::bytes(bytes, clean_filename))
-            }
-            Err(_) => None,
-        },
-        Err(_) => None,
+fn file_name(url: &str) -> &str {
+    let path = url.split('?').next().unwrap_or(url);
+    match path.rsplit('/').next() {
+        Some(name) if !name.is_empty() => name,
+        _ => "attachment",
     }
+}
+
+async fn download_attachment(url: &str) -> Option<CreateAttachment> {
+    let bytes = reqwest::get(url).await.ok()?.bytes().await.ok()?;
+    Some(CreateAttachment::bytes(bytes, file_name(url)))
+}
+
+async fn download_link_preview(url: &str, limits: &DownloadLimits) -> Option<CreateAttachment> {
+    let client = reqwest::Client::builder()
+        .redirect(Policy::none())
+        .timeout(limits.timeout)
+        .build()
+        .ok()?;
+    let mut response = client.get(url).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if bytes.len() + chunk.len() > limits.max_bytes {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(CreateAttachment::bytes(bytes, file_name(url)))
 }
 
 pub async fn send_to_thread(
@@ -199,6 +223,7 @@ mod tests {
     use crate::test_support::serve;
     use axum::Router;
     use axum::http::StatusCode;
+    use axum::response::Redirect;
     use serde_json::json;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -273,5 +298,74 @@ mod tests {
 
         assert_eq!(linked_site.visits(), 0);
         assert!(attachments.is_empty());
+    }
+
+    fn message_with_discord_copy_at(url: &str) -> Message {
+        message_with_link_preview(json!({
+            "url": "https://example.com/cat.gif",
+            "proxy_url": format!("{url}/cat.gif"),
+        }))
+    }
+
+    #[tokio::test]
+    async fn link_preview_download_does_not_follow_redirects() {
+        let internal_service = Site::answering(StatusCode::OK, b"internal").await;
+        let target = internal_service.url.clone();
+        let redirecting = serve(Router::new().fallback(move || {
+            let target = target.clone();
+            async move { Redirect::temporary(&target) }
+        }))
+        .await;
+
+        let attachments =
+            download_incoming_media(&message_with_discord_copy_at(&redirecting)).await;
+
+        assert_eq!(internal_service.visits(), 0);
+        assert!(attachments.is_empty());
+    }
+
+    #[tokio::test]
+    async fn link_preview_error_page_is_not_attached() {
+        let missing = Site::answering(StatusCode::NOT_FOUND, b"not found").await;
+
+        let attachments =
+            download_incoming_media(&message_with_discord_copy_at(&missing.url)).await;
+
+        assert!(attachments.is_empty());
+    }
+
+    #[tokio::test]
+    async fn link_preview_over_the_size_limit_is_not_attached() {
+        let site = Site::answering(StatusCode::OK, b"0123456789").await;
+        let limit_of = |max_bytes| DownloadLimits {
+            max_bytes,
+            timeout: Duration::from_secs(5),
+        };
+
+        assert!(
+            download_link_preview(&site.url, &limit_of(10))
+                .await
+                .is_some()
+        );
+        assert!(
+            download_link_preview(&site.url, &limit_of(9))
+                .await
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn link_preview_download_gives_up_on_a_silent_server() {
+        let silent = serve(Router::new().fallback(|| async {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            "too late"
+        }))
+        .await;
+        let limits = DownloadLimits {
+            max_bytes: 100,
+            timeout: Duration::from_millis(100),
+        };
+
+        assert!(download_link_preview(&silent, &limits).await.is_none());
     }
 }
