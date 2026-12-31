@@ -7,7 +7,7 @@ use crate::prelude::utils::*;
 use serenity::all::{
     ChannelId, Colour, CommandInteraction, Context, CreateAttachment, CreateEmbed,
     CreateEmbedAuthor, CreateEmbedFooter, CreateInteractionResponseFollowup, CreateMessage,
-    EditMessage, Message, MessageId, Timestamp, UserId,
+    EditMessage, Message, MessageId, RoleId, Timestamp, UserId,
 };
 use serenity::builder::{CreateActionRow, CreateInteractionResponseMessage};
 use sqlx::SqlitePool;
@@ -53,6 +53,7 @@ pub struct MessageBuilder<'a> {
     components: Option<Vec<CreateActionRow>>,
     ephemeral: bool,
     mention: Vec<UserId>,
+    mention_roles: Vec<RoleId>,
     custom_embed: Option<CreateEmbed>,
 }
 
@@ -73,6 +74,7 @@ impl<'a> MessageBuilder<'a> {
             components: None,
             ephemeral: false,
             mention: Vec::<UserId>::new(),
+            mention_roles: Vec::new(),
             custom_embed: None,
         }
     }
@@ -139,6 +141,11 @@ impl<'a> MessageBuilder<'a> {
 
     pub fn mention(mut self, mention: Vec<UserId>) -> Self {
         self.mention.extend(mention);
+        self
+    }
+
+    pub fn mention_roles(mut self, roles: Vec<RoleId>) -> Self {
+        self.mention_roles.extend(roles);
         self
     }
 
@@ -484,6 +491,7 @@ impl<'a> MessageBuilder<'a> {
 
     pub async fn build_create_message(&self) -> CreateMessage {
         let mut message = CreateMessage::new();
+        let mut text = String::new();
 
         if let Some(embed) = &self.custom_embed {
             message = message.embed(embed.clone());
@@ -493,14 +501,16 @@ impl<'a> MessageBuilder<'a> {
             if !self.mention.is_empty() {
                 let mentions: Vec<String> =
                     self.mention.iter().map(|id| format!("<@{}>", id)).collect();
-                let mention_str = mentions.join(" ");
-                message = message.content(mention_str);
+                text = mentions.join(" ");
             }
         } else {
-            let content = self.build_plain_message();
-            if !content.is_empty() {
-                message = message.content(content);
-            }
+            text = self.build_plain_message();
+        }
+
+        message =
+            message.allowed_mentions(allowed_pings(&text, &self.mention, &self.mention_roles));
+        if !text.is_empty() {
+            message = message.content(text);
         }
 
         for attachment in &self.attachments {

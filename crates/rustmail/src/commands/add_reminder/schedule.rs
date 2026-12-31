@@ -71,12 +71,20 @@ pub fn spawn_reminder(
             reminder.data.reminder_content.to_string(),
         );
 
+        let target_roles: Vec<RoleId> = reminder
+            .data
+            .target_roles
+            .iter()
+            .flat_map(|roles| roles.split(','))
+            .filter_map(|id| id.trim().parse::<u64>().ok())
+            .map(RoleId::new)
+            .collect();
+
         let (mentions, is_role_targeted) = if let Some(ref target_roles_str) =
             reminder.data.target_roles
         {
-            let role_mentions: String = target_roles_str
-                .split(',')
-                .filter_map(|s| s.trim().parse::<u64>().ok())
+            let role_mentions: String = target_roles
+                .iter()
                 .map(|id| format!("<@&{}>", id))
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -116,6 +124,7 @@ pub fn spawn_reminder(
                 .to_channel(ChannelId::new(reminder.data.channel_id as u64))
                 .color(hex_string_to_int(&config.reminders.embed_color) as u32)
                 .mention(mentions)
+                .mention_roles(target_roles)
                 .send(true)
                 .await;
         } else {
@@ -125,6 +134,7 @@ pub fn spawn_reminder(
                 .to_channel(ChannelId::new(reminder.data.channel_id as u64))
                 .color(hex_string_to_int(&config.reminders.embed_color) as u32)
                 .mention(mentions)
+                .mention_roles(target_roles)
                 .send(true)
                 .await;
         }

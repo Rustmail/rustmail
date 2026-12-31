@@ -21,6 +21,7 @@ pub enum BotCommand {
 }
 
 pub struct BotState {
+    pub config_path: String,
     pub config: Option<Config>,
     pub status: BotStatus,
     pub db_pool: Option<sqlx::SqlitePool>,

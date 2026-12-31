@@ -1,6 +1,6 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::get;
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use serenity::all::{ChannelId, Http, HttpBuilder, Permissions};
@@ -29,6 +29,7 @@ struct Guild {
     roles: Vec<Value>,
     members: HashMap<u64, Value>,
     channels: HashMap<u64, Value>,
+    written_messages: Vec<Value>,
 }
 
 type SharedGuild = Arc<Mutex<Guild>>;
@@ -37,6 +38,7 @@ pub struct FakeDiscord {
     guild: SharedGuild,
     pub guild_id: u64,
     pub owner_id: u64,
+    pub url: String,
     pub http: Arc<Http>,
 }
 
@@ -50,6 +52,7 @@ impl FakeDiscord {
             roles: vec![role(guild_id, Permissions::empty())],
             members: HashMap::from([(owner_id, member(owner_id, &[]))]),
             channels: HashMap::new(),
+            written_messages: Vec::new(),
         }));
 
         let app = Router::new()
@@ -58,11 +61,16 @@ impl FakeDiscord {
             .route("/api/v10/guilds/{guild}/channels", get(get_channels))
             .route("/api/v10/guilds/{guild}/members/{user}", get(get_member))
             .route("/api/v10/channels/{channel}", get(get_channel))
+            .route("/api/v10/channels/{channel}/messages", post(create_message))
+            .route(
+                "/api/v10/channels/{channel}/messages/{message}",
+                patch(edit_message),
+            )
             .with_state(guild.clone());
         let url = serve(app).await;
 
         let http = HttpBuilder::new("token")
-            .proxy(url)
+            .proxy(&url)
             .ratelimiter_disabled(true)
             .build();
 
@@ -70,8 +78,13 @@ impl FakeDiscord {
             guild,
             guild_id,
             owner_id,
+            url,
             http: Arc::new(http),
         }
+    }
+
+    pub fn written_messages(&self) -> Vec<Value> {
+        self.guild.lock().unwrap().written_messages.clone()
     }
 
     pub fn add_role(&self, permissions: Permissions) -> u64 {
@@ -215,6 +228,48 @@ async fn get_channel(
     Path(channel_id): Path<u64>,
 ) -> (StatusCode, Json<Value>) {
     found_or(guild.lock().unwrap().channels.get(&channel_id), 10003)
+}
+
+async fn create_message(
+    State(guild): State<SharedGuild>,
+    Path(channel_id): Path<u64>,
+    Json(written): Json<Value>,
+) -> Json<Value> {
+    write_message(&guild, channel_id, unique_id(), written)
+}
+
+async fn edit_message(
+    State(guild): State<SharedGuild>,
+    Path((channel_id, message_id)): Path<(u64, u64)>,
+    Json(written): Json<Value>,
+) -> Json<Value> {
+    write_message(&guild, channel_id, message_id, written)
+}
+
+fn write_message(
+    guild: &SharedGuild,
+    channel_id: u64,
+    message_id: u64,
+    written: Value,
+) -> Json<Value> {
+    let message = json!({
+        "id": message_id.to_string(),
+        "channel_id": channel_id.to_string(),
+        "author": { "id": "1", "username": "bot", "discriminator": "0" },
+        "content": written["content"],
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "embeds": [],
+        "pinned": false,
+        "type": 0,
+    });
+    guild.lock().unwrap().written_messages.push(written);
+    Json(message)
 }
 
 fn found_or(value: Option<&Value>, error_code: u32) -> (StatusCode, Json<Value>) {

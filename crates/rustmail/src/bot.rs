@@ -5,6 +5,7 @@ use crate::prelude::errors::*;
 use crate::prelude::handlers::*;
 use crate::prelude::panel_commands::*;
 use crate::prelude::types::*;
+use crate::prelude::utils::*;
 use serenity::all::{ClientBuilder, GatewayIntents, ShardManager};
 use serenity::cache::Settings as CacheSettings;
 use serenity::prelude::TypeMapKey;
@@ -31,6 +32,7 @@ pub async fn init_bot_state(config_path: &str) -> Arc<Mutex<BotState>> {
     let (command_tx, _command_rx) = tokio::sync::mpsc::channel(32);
 
     let bot_state = BotState {
+        config_path: config_path.to_string(),
         config,
         status: BotStatus::Stopped,
         db_pool: Some(pool),
@@ -136,7 +138,8 @@ pub async fn run_bot(
 
     let registry = Arc::new(registry);
 
-    let mut client: serenity::Client = ClientBuilder::new(config.bot.token.clone(), intents)
+    let http = discord_http(&config.bot.token).build();
+    let mut client: serenity::Client = ClientBuilder::new_with_http(http, intents)
         .cache_settings(cache_settings)
         .event_handler(ReadyHandler::new(
             &config,
