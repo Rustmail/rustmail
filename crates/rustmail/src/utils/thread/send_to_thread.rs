@@ -22,7 +22,9 @@ const LINK_PREVIEW_LIMITS: DownloadLimits = DownloadLimits {
 };
 
 fn is_animated_image(url: &str) -> bool {
-    url.contains(".gif") || url.contains("tenor.com") || url.contains("giphy.com")
+    [".gif", "tenor.com", "giphy.com", "klipy.com"]
+        .iter()
+        .any(|marker| url.contains(marker))
 }
 
 fn link_preview_urls(msg: &Message) -> Vec<&str> {
@@ -285,6 +287,24 @@ mod tests {
         assert_eq!(attachments.len(), 1);
         assert_eq!(attachments[0].data, b"from discord");
         assert_eq!(attachments[0].filename, "cat.gif");
+    }
+
+    #[tokio::test]
+    async fn klipy_link_preview_is_attached() {
+        let discord_copy = Site::answering(StatusCode::OK, b"from discord").await;
+        let msg = message_with_link_preview(json!({
+            "url": "https://static2.klipy.com/ii/hash/cat.webp",
+            "proxy_url": format!(
+                "{}/external/hash/https/static2.klipy.com/ii/hash/cat.webp",
+                discord_copy.url
+            ),
+        }));
+
+        let attachments = download_incoming_media(&msg).await;
+
+        assert_eq!(attachments.len(), 1);
+        assert_eq!(attachments[0].data, b"from discord");
+        assert_eq!(attachments[0].filename, "cat.webp");
     }
 
     #[tokio::test]
