@@ -60,7 +60,7 @@ Users open tickets by sending a DM to the bot:
 Staff can create tickets for users:
 
 ```
-/new_thread user:@Username
+/new_thread user_id:@Username
 !new_thread 123456789012345678
 ```
 
@@ -87,7 +87,7 @@ Staff can create a channel in the inbox category to start a ticket. The channel 
 ### Standard Reply
 
 ```
-/reply content:Hello, how can I help you today?
+/reply message:Hello, how can I help you today?
 !reply Hello, how can I help you today?
 ```
 
@@ -98,7 +98,7 @@ The message is sent to the user's DMs and logged in the ticket channel.
 Hide your identity from the user:
 
 ```
-/reply content:This is from the staff team. anonymous:true
+/reply message:This is from the staff team. anonymous:true
 !anonreply This is from the staff team.
 ```
 
@@ -108,7 +108,7 @@ Anonymous messages show a generic staff label instead of your username.
 
 **Slash command:**
 ```
-/reply content:Here's the document you requested. attachment:<file>
+/reply message:Here's the document you requested. attachment:<file>
 ```
 
 **Text command:**
@@ -129,7 +129,7 @@ Each message has a unique ID shown in the footer. Use this ID for edit and delet
 ### Editing
 
 ```
-/edit message_id:42 new_content:Updated message text
+/edit message_id:42 message:Updated message text
 !edit 42 Updated message text
 ```
 
@@ -177,7 +177,7 @@ No message is sent to the user.
 Schedule automatic closure:
 
 ```
-/close time:2h
+/close time_before_close:2h
 !close 2h
 ```
 
@@ -225,14 +225,14 @@ Removes your assignment.
 
 Grant specific staff access:
 ```
-/add_staff user:@StaffMember
-!add_staff 123456789012345678
+/addmod target:@StaffMember
+!addmod 123456789012345678
 ```
 
 Remove access:
 ```
-/remove_staff user:@StaffMember
-!remove_staff 123456789012345678
+/delmod target:@StaffMember
+!delmod 123456789012345678
 ```
 
 ---
@@ -241,18 +241,18 @@ Remove access:
 
 ### Setting Reminders
 
-Get pinged after a delay:
+Get pinged at a given time, in `HH:MM` format:
 
 ```
-/add_reminder time:2h content:Check if user responded
-!add_reminder 2h Check if user responded
+/remind time:14:30 content:Check if user responded
+!remind 14:30 Check if user responded
 ```
 
 ### Removing Reminders
 
 ```
-/remove_reminder reminder_id:5
-!remove_reminder 5
+/unremind id:5
+!unremind 5
 ```
 
 ### Alerts
@@ -292,8 +292,8 @@ When the category prompt is enabled, the bot will hold the user's initial messag
 Relocate a ticket to a different category:
 
 ```
-/move_thread category:Escalated
-!move_thread Escalated
+/move category:Escalated
+!move Escalated
 ```
 
 Useful for:

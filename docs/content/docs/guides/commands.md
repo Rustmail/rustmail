@@ -24,9 +24,12 @@ Both types offer identical functionality. Slash commands provide better discover
 
 Display available commands.
 
-| Slash   | Text    |
-|---------|---------|
-| `/help` | `!help` |
+| Slash             | Text              |
+|-------------------|-------------------|
+| `/help [command]` | `!help [command]` |
+
+**Parameters:**
+- `command` - Optional: show the help of one command
 
 ### ping
 
@@ -74,12 +77,14 @@ Manage ticket categories that users can select to direct their requests.
 
 Create a new ticket for a user. Use when you need to initiate contact.
 
-| Slash                | Text                    |
-|----------------------|-------------------------|
-| `/new_thread <user>` | `!new_thread <user_id>` |
+| Slash                   | Text                    |
+|-------------------------|-------------------------|
+| `/new_thread <user_id>` | `!new_thread <user_id>` |
+
+Aliases: `!new_thread`, `!nt`
 
 **Parameters:**
-- `user` - The Discord user to create a ticket for
+- `user_id` - The Discord user to create a ticket for (text: ID or mention)
 
 ### close
 
@@ -119,16 +124,18 @@ Close an orphaned ticket when the user has left the server.
 |----------------|----------------|
 | `/force_close` | `!force_close` |
 
-### move_thread
+### move
 
 Move a ticket to a different category.
 
-| Slash                     | Text                           |
-|---------------------------|--------------------------------|
-| `/move_thread <category>` | `!move_thread <category_name>` |
+| Slash              | Text                    |
+|--------------------|-------------------------|
+| `/move <category>` | `!move <category_name>` |
+
+Aliases: `!move`, `!mv`
 
 **Parameters:**
-- `category` - Target category name
+- `category` - Target Discord category (text: its name)
 
 ### recover
 
@@ -176,13 +183,15 @@ Equivalent to `/reply anonymous:true`; accepts snippets (`!ar {{key}}`) and atta
 
 Edit a previous message you sent.
 
-| Slash                              | Text                               |
-|------------------------------------|------------------------------------|
-| `/edit <message_id> <new_content>` | `!edit <message_id> <new_content>` |
+| Slash                          | Text                           |
+|--------------------------------|--------------------------------|
+| `/edit <message_id> <message>` | `!edit <message_id> <message>` |
+
+Aliases: `!edit`, `!e`
 
 **Parameters:**
 - `message_id` - Rustmail message ID (shown in message footer)
-- `new_content` - Updated message text
+- `message` - Updated message text
 
 ### delete
 
@@ -199,27 +208,31 @@ Delete a message you sent.
 
 ## Staff Management
 
-### add_staff
+### addmod
 
-Grant a staff member access to the current ticket.
+Grant a staff member, or every member of a role, access to the current ticket.
 
-| Slash               | Text                   |
-|---------------------|------------------------|
-| `/add_staff <user>` | `!add_staff <user_id>` |
+| Slash              | Text               |
+|--------------------|--------------------|
+| `/addmod <target>` | `!addmod <target>` |
 
-**Parameters:**
-- `user` - Staff member to add
-
-### remove_staff
-
-Remove a staff member's access to the current ticket.
-
-| Slash                  | Text                      |
-|------------------------|---------------------------|
-| `/remove_staff <user>` | `!remove_staff <user_id>` |
+Aliases: `!addmod`, `!am`
 
 **Parameters:**
-- `user` - Staff member to remove
+- `target` - Staff member or role to add (text: ID or mention)
+
+### delmod
+
+Remove the access of a staff member, or of every member of a role, to the current ticket.
+
+| Slash              | Text               |
+|--------------------|--------------------|
+| `/delmod <target>` | `!delmod <target>` |
+
+Aliases: `!delmod`, `!dm`
+
+**Parameters:**
+- `target` - Staff member or role to remove (text: ID or mention)
 
 ### take
 
@@ -247,7 +260,9 @@ Set a reminder for the current ticket. Reminders can target yourself or specific
 
 | Slash                                    | Text                                        |
 |------------------------------------------|---------------------------------------------|
-| `/remind <time> <content> [roles]`       | `!rem <time> [@roles] [content]`            |
+| `/remind <time> <content> [roles]`       | `!remind <time> [@roles] [content]`         |
+
+Aliases: `!remind`, `!rem`
 
 **Parameters:**
 - `time` - When to trigger in HH:MM format (e.g., `14:30`, `09:00`)
@@ -269,18 +284,18 @@ Set a reminder for the current ticket. Reminders can target yourself or specific
 - When targeting roles, only members who are subscribed to that role's reminders will be pinged
 - You can use Discord role mentions or `@rolename` syntax in text commands
 
-### remove_reminder
+### unremind
 
 Cancel a scheduled reminder.
 
 | Slash            | Text                      |
 |------------------|---------------------------|
-| `/unremind <id>` | `!unremind <reminder_id>` |
+| `/unremind <id>` | `!unremind <id>`          |
 
 Aliases: `!unremind`, `!urem`
 
 **Parameters:**
-- `id` / `reminder_id` - ID of the reminder to cancel (a positive whole number)
+- `id` - ID of the reminder to cancel (a positive whole number)
 
 ### reminder_subscription
 
@@ -338,17 +353,23 @@ Display the ticket user's Discord ID.
 
 View ticket history and logs.
 
-| Slash   | Text    |
-|---------|---------|
-| `/logs` | `!logs` |
+| Slash        | Text         |
+|--------------|--------------|
+| `/logs [id]` | `!logs [id]` |
+
+**Parameters:**
+- `id` - Optional: user whose history to show (text: ID or mention). Defaults to the user of the current ticket.
 
 ### status
 
-View or change the bot's operational status.
+Change the bot's status.
 
-| Slash                  | Text                   |
-|------------------------|------------------------|
-| `/status [new_status]` | `!status [new_status]` |
+| Slash            | Text             |
+|------------------|------------------|
+| `/status <mode>` | `!status <mode>` |
+
+**Parameters:**
+- `mode` - `online`, `idle`, `dnd`, `invisible` or `maintenance`
 
 ---
 
@@ -358,13 +379,22 @@ Snippets are saved responses that can be quickly inserted.
 
 ### snippet
 
-Use a saved snippet.
+Use and manage saved snippets.
 
-| Slash            | Text             |
-|------------------|------------------|
-| `/snippet <key>` | `!snippet <key>` |
+| Slash                             | Text                              |
+|-----------------------------------|-----------------------------------|
+| `/snippet use <key>`              | `!snippet <key>`                  |
+| `/snippet list`                   | `!snippet list`                   |
+| `/snippet show <key>`             | `!snippet show <key>`             |
+| `/snippet create <key> <content>` | `!snippet create <key> <content>` |
+| `/snippet edit <key> <content>`   | `!snippet edit <key> <content>`   |
+| `/snippet delete <key>`           | `!snippet delete <key>`           |
 
-Snippet management is done through the web panel or database directly.
+Aliases: `!snippet`, `!s`
+
+**Parameters:**
+- `key` - Snippet name: letters, digits, `_` and `-`
+- `content` - Snippet text, up to 4000 bytes
 
 ---
 
