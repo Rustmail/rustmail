@@ -1,4 +1,8 @@
-use serenity::all::{CreateAllowedMentions, RoleId, UserId};
+use serenity::all::{CreateAllowedMentions, HttpBuilder, RoleId, UserId};
+
+pub fn discord_http(token: &str) -> HttpBuilder {
+    HttpBuilder::new(token).default_allowed_mentions(CreateAllowedMentions::new())
+}
 
 pub fn allowed_pings(text: &str, users: &[UserId], roles: &[RoleId]) -> CreateAllowedMentions {
     let users = users.iter().filter(|id| text.contains(&format!("<@{id}>")));
@@ -11,7 +15,39 @@ pub fn allowed_pings(text: &str, users: &[UserId], roles: &[RoleId]) -> CreateAl
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::FakeDiscord;
     use serde_json::json;
+    use serenity::all::{CreateMessage, EditMessage};
+
+    #[tokio::test]
+    async fn text_sent_by_the_bot_pings_nobody_by_default() {
+        let discord = FakeDiscord::start().await;
+        let channel = discord.add_ticket_channel(None);
+        let http = discord_http("token")
+            .proxy(&discord.url)
+            .ratelimiter_disabled(true)
+            .build();
+        let text = "@everyone <@&2> <@3>";
+
+        let mut message = channel
+            .send_message(&http, CreateMessage::new().content(text))
+            .await
+            .expect("send");
+        message
+            .edit(&http, EditMessage::new().content(text))
+            .await
+            .expect("edit");
+
+        let written = discord.written_messages();
+        assert_eq!(written.len(), 2);
+        for message in written {
+            assert_eq!(message["content"], text);
+            assert_eq!(
+                message["allowed_mentions"],
+                json!({ "parse": [], "users": [], "roles": [] })
+            );
+        }
+    }
 
     fn pings(text: &str, users: &[u64], roles: &[u64]) -> serde_json::Value {
         let users: Vec<UserId> = users.iter().copied().map(UserId::new).collect();
