@@ -8,36 +8,32 @@ use chrono::Utc;
 use serenity::all::{ChannelId, Context, CreateAttachment, GuildId, Message, UserId};
 use std::collections::HashMap;
 
-fn incoming_media_urls(msg: &Message) -> Vec<String> {
-    let mut attachment_urls = Vec::new();
+fn is_animated_image(url: &str) -> bool {
+    url.contains(".gif") || url.contains("tenor.com") || url.contains("giphy.com")
+}
 
-    for attachment in &msg.attachments {
-        attachment_urls.push(attachment.url.clone());
-    }
-
-    for embed in &msg.embeds {
-        if let Some(image) = &embed.image {
-            let url = &image.url;
-            if url.contains(".gif") || url.contains("tenor.com") || url.contains("giphy.com") {
-                attachment_urls.push(url.clone());
-            }
-        }
-
-        if let Some(thumbnail) = &embed.thumbnail {
-            let url = &thumbnail.url;
-            if url.contains(".gif") || url.contains("tenor.com") || url.contains("giphy.com") {
-                attachment_urls.push(url.clone());
-            }
-        }
-    }
-
-    attachment_urls
+fn link_preview_urls(msg: &Message) -> Vec<&str> {
+    msg.embeds
+        .iter()
+        .flat_map(|embed| {
+            let image = embed.image.as_ref().map(|i| (&i.url, &i.proxy_url));
+            let thumbnail = embed.thumbnail.as_ref().map(|t| (&t.url, &t.proxy_url));
+            [image, thumbnail]
+        })
+        .flatten()
+        .filter(|(linked_site_url, _)| is_animated_image(linked_site_url))
+        .filter_map(|(_, discord_copy_url)| discord_copy_url.as_deref())
+        .collect()
 }
 
 async fn download_incoming_media(msg: &Message) -> Vec<CreateAttachment> {
-    let urls = incoming_media_urls(msg);
+    let urls = msg
+        .attachments
+        .iter()
+        .map(|attachment| attachment.url.as_str())
+        .chain(link_preview_urls(msg));
 
-    futures::future::join_all(urls.iter().map(|url| download_attachment(url)))
+    futures::future::join_all(urls.map(download_attachment))
         .await
         .into_iter()
         .flatten()
@@ -195,4 +191,87 @@ pub async fn send_to_thread(
     }
 
     Ok(sent_msg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::serve;
+    use axum::Router;
+    use axum::http::StatusCode;
+    use serde_json::json;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Site {
+        url: String,
+        visits: Arc<AtomicUsize>,
+    }
+
+    impl Site {
+        async fn answering(status: StatusCode, body: &'static [u8]) -> Self {
+            let visits = Arc::new(AtomicUsize::new(0));
+            let counter = visits.clone();
+            let url = serve(Router::new().fallback(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+                async move { (status, body) }
+            }))
+            .await;
+            Self { url, visits }
+        }
+
+        fn visits(&self) -> usize {
+            self.visits.load(Ordering::SeqCst)
+        }
+    }
+
+    fn message_with_link_preview(image: serde_json::Value) -> Message {
+        serde_json::from_value(json!({
+            "id": "1",
+            "channel_id": "2",
+            "author": { "id": "3", "username": "user", "discriminator": "0" },
+            "content": "look at this",
+            "timestamp": "2026-01-01T00:00:00+00:00",
+            "edited_timestamp": null,
+            "tts": false,
+            "mention_everyone": false,
+            "mentions": [],
+            "mention_roles": [],
+            "attachments": [],
+            "embeds": [{ "type": "link", "image": image }],
+            "pinned": false,
+            "type": 0,
+        }))
+        .expect("message with a link preview")
+    }
+
+    #[tokio::test]
+    async fn link_preview_comes_from_discord_and_never_from_the_linked_site() {
+        let linked_site = Site::answering(StatusCode::OK, b"from the site").await;
+        let discord_copy = Site::answering(StatusCode::OK, b"from discord").await;
+        let msg = message_with_link_preview(json!({
+            "url": format!("{}/cat.gif", linked_site.url),
+            "proxy_url": format!("{}/external/hash/https/example.com/cat.gif", discord_copy.url),
+        }));
+
+        let attachments = download_incoming_media(&msg).await;
+
+        assert_eq!(linked_site.visits(), 0);
+        assert_eq!(attachments.len(), 1);
+        assert_eq!(attachments[0].data, b"from discord");
+        assert_eq!(attachments[0].filename, "cat.gif");
+    }
+
+    #[tokio::test]
+    async fn link_preview_without_a_discord_copy_is_skipped() {
+        let linked_site = Site::answering(StatusCode::OK, b"from the site").await;
+        let msg = message_with_link_preview(json!({
+            "url": format!("{}/cat.gif", linked_site.url),
+        }));
+
+        let attachments = download_incoming_media(&msg).await;
+
+        assert_eq!(linked_site.visits(), 0);
+        assert!(attachments.is_empty());
+    }
 }
