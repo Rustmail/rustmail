@@ -53,41 +53,66 @@ pub fn resolve_port(default: u16) -> u16 {
         .unwrap_or(default)
 }
 
-fn apply_env_overrides(config: &mut ConfigResponse) {
-    if let Ok(token) = std::env::var("RUSTMAIL_BOT_TOKEN")
-        && !token.is_empty()
-    {
-        config.bot.token = token;
+pub struct EnvOverrides {
+    token: Option<String>,
+    client_secret: Option<String>,
+    client_id: Option<u64>,
+}
+
+impl EnvOverrides {
+    pub fn from_env() -> Self {
+        let non_empty = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+        Self {
+            token: non_empty("RUSTMAIL_BOT_TOKEN"),
+            client_secret: non_empty("RUSTMAIL_BOT_CLIENT_SECRET"),
+            client_id: non_empty("RUSTMAIL_BOT_CLIENT_ID").and_then(|id| id.parse().ok()),
+        }
     }
 
-    if let Ok(client_secret) = std::env::var("RUSTMAIL_BOT_CLIENT_SECRET")
-        && !client_secret.is_empty()
-    {
-        config.bot.client_secret = client_secret;
+    fn apply(&self, bot: &mut BotConfig) {
+        if let Some(token) = &self.token {
+            bot.token = token.clone();
+        }
+        if let Some(client_secret) = &self.client_secret {
+            bot.client_secret = client_secret.clone();
+        }
+        if let Some(client_id) = self.client_id {
+            bot.client_id = client_id;
+        }
     }
 
-    if let Ok(client_id) = std::env::var("RUSTMAIL_BOT_CLIENT_ID")
-        && let Ok(id) = client_id.parse::<u64>()
-    {
-        config.bot.client_id = id;
+    fn replace_with_file_values(&self, bot: &mut BotConfig, file: Option<&BotConfig>) {
+        if self.token.as_ref() == Some(&bot.token) {
+            bot.token = file.map(|file| file.token.clone()).unwrap_or_default();
+        }
+        if self.client_secret.as_ref() == Some(&bot.client_secret) {
+            bot.client_secret = file
+                .map(|file| file.client_secret.clone())
+                .unwrap_or_default();
+        }
+        if self.client_id == Some(bot.client_id)
+            && let Some(file) = file
+        {
+            bot.client_id = file.client_id;
+        }
+    }
+}
+
+fn read_config_file(path: &str) -> Option<ConfigResponse> {
+    let content = fs::read_to_string(path).ok()?;
+    match toml::from_str(&content) {
+        Ok(config) => Some(config),
+        Err(e) => {
+            eprintln!("Failed to parse config.toml: {}", e);
+            None
+        }
     }
 }
 
 pub fn load_config(path: &str) -> Option<Config> {
-    let content = match fs::read_to_string(path) {
-        Ok(c) => c,
-        Err(_) => return None,
-    };
+    let mut config_response = read_config_file(path)?;
 
-    let mut config_response: ConfigResponse = match toml::from_str(&content) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("Failed to parse config.toml: {}", e);
-            return None;
-        }
-    };
-
-    apply_env_overrides(&mut config_response);
+    EnvOverrides::from_env().apply(&mut config_response.bot);
 
     let mut bot = config_response.bot;
     if bot.ip.is_none() {
@@ -189,6 +214,17 @@ pub fn validate_config(config: &Config) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+pub async fn save_edited_config(
+    config: &Config,
+    path: &str,
+    overrides: &EnvOverrides,
+) -> Result<(), String> {
+    let file = read_config_file(path);
+    let mut config = config.clone();
+    overrides.replace_with_file_values(&mut config.bot, file.as_ref().map(|file| &file.bot));
+    save_config_with_backup(&config, path).await
 }
 
 pub async fn save_config_with_backup(config: &Config, path: &str) -> Result<(), String> {
@@ -381,5 +417,95 @@ show_log_on_delete = true
     fn example_config_parses() {
         let example = include_str!("../../../config.example.toml");
         toml::from_str::<ConfigResponse>(example).expect("config.example.toml must parse");
+    }
+
+    struct ConfigFile {
+        path: String,
+    }
+
+    impl ConfigFile {
+        fn create() -> Self {
+            let path = std::env::temp_dir()
+                .join(format!("rustmail-test-{}.toml", uuid::Uuid::new_v4()))
+                .display()
+                .to_string();
+            fs::write(&path, CONFIG_WITHOUT_UPDATES).expect("write test configuration");
+            Self { path }
+        }
+
+        fn bot(&self) -> BotConfig {
+            let content = fs::read_to_string(&self.path).expect("read test configuration");
+            toml::from_str::<ConfigResponse>(&content)
+                .expect("parse test configuration")
+                .bot
+        }
+    }
+
+    impl Drop for ConfigFile {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.path);
+            let _ = fs::remove_file(format!("{}.backup", self.path));
+        }
+    }
+
+    fn all_overrides() -> EnvOverrides {
+        EnvOverrides {
+            token: Some("token from the environment".to_string()),
+            client_secret: Some("secret from the environment".to_string()),
+            client_id: Some(99),
+        }
+    }
+
+    #[tokio::test]
+    async fn values_from_the_environment_are_not_written_to_the_file() {
+        let file = ConfigFile::create();
+        let mut config = load_config(&file.path).expect("load test configuration");
+        all_overrides().apply(&mut config.bot);
+        config.bot.status = "edited".to_string();
+
+        save_edited_config(&config, &file.path, &all_overrides())
+            .await
+            .expect("save");
+
+        let saved = file.bot();
+        assert_eq!(saved.status, "edited");
+        assert_eq!(saved.token, "token");
+        assert_eq!(saved.client_secret, "secret");
+        assert_eq!(saved.client_id, 1);
+    }
+
+    #[tokio::test]
+    async fn values_typed_by_an_admin_are_written_to_the_file() {
+        let file = ConfigFile::create();
+        let mut config = load_config(&file.path).expect("load test configuration");
+        config.bot.token = "typed token".to_string();
+        config.bot.client_secret = "typed secret".to_string();
+        config.bot.client_id = 7;
+
+        save_edited_config(&config, &file.path, &all_overrides())
+            .await
+            .expect("save");
+
+        let saved = file.bot();
+        assert_eq!(saved.token, "typed token");
+        assert_eq!(saved.client_secret, "typed secret");
+        assert_eq!(saved.client_id, 7);
+    }
+
+    #[tokio::test]
+    async fn secrets_from_the_environment_stay_out_of_a_new_file() {
+        let file = ConfigFile::create();
+        let mut config = load_config(&file.path).expect("load test configuration");
+        all_overrides().apply(&mut config.bot);
+        fs::remove_file(&file.path).expect("remove test configuration");
+
+        save_edited_config(&config, &file.path, &all_overrides())
+            .await
+            .expect("save");
+
+        let saved = file.bot();
+        assert_eq!(saved.token, "");
+        assert_eq!(saved.client_secret, "");
+        assert_eq!(saved.client_id, 99);
     }
 }

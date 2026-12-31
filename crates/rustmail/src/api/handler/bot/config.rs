@@ -1,4 +1,4 @@
-use crate::config::{Config, load_config, save_config_with_backup, validate_config};
+use crate::config::{Config, EnvOverrides, load_config, save_edited_config, validate_config};
 use crate::prelude::types::*;
 use axum::Json;
 use axum::extract::State;
@@ -94,7 +94,7 @@ pub async fn handle_update_config(
         return Err((StatusCode::BAD_REQUEST, e));
     }
 
-    if let Err(e) = save_config_with_backup(&new_config, &config_path).await {
+    if let Err(e) = save_edited_config(&new_config, &config_path, &EnvOverrides::from_env()).await {
         return Err((StatusCode::INTERNAL_SERVER_ERROR, e));
     }
 
