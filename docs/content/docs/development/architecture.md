@@ -1,6 +1,6 @@
 ---
 title: Architecture Overview
-description: Project structure and design
+description: How the Rustmail Discord bot is built in Rust. Workspace crates, gateway events, command system, API, SQLite layer and background tasks.
 ---
 
 This document describes the technical architecture of Rustmail.

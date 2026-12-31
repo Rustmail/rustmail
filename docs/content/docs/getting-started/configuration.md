@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Set up your config.toml
+description: Configure your Discord modmail bot with the setup wizard or by hand. Server mode, ticket channels, web panel, Discord OAuth2 login and reverse proxy.
 ---
 
 This guide explains how to configure Rustmail using the `config.toml` file.

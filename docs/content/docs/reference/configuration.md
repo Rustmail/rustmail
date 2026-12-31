@@ -1,6 +1,6 @@
 ---
 title: Configuration Reference
-description: All config.toml settings explained
+description: Every config.toml option of the Rustmail Discord modmail bot. Server mode, commands, tickets, languages, notifications, logs and reminders.
 ---
 
 Complete reference for all `config.toml` options.

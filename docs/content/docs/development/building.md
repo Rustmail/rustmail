@@ -1,6 +1,6 @@
 ---
 title: Building from Source
-description: Compile from source
+description: Build Rustmail from source. Rust toolchain, WASM target for the web panel, development builds, tests, cross-compilation and Docker image.
 ---
 
 This guide covers compiling Rustmail from source code.

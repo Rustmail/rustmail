@@ -1,6 +1,6 @@
 ---
 title: First Steps
-description: Launch the bot and verify setup
+description: Start Rustmail for the first time, check that the bot is online, open a test ticket by DM and fix the most common startup errors.
 ---
 
 This guide walks you through launching Rustmail and verifying your setup.

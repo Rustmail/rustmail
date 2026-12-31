@@ -1,6 +1,6 @@
 ---
 title: Managing Tickets
-description: Managing support tickets and conversations
+description: How modmail tickets work in Rustmail, from the first DM to closure. Replies, anonymous replies, edits, scheduled closures, reminders and categories.
 ---
 
 This guide covers the ticket lifecycle and management features in Rustmail.

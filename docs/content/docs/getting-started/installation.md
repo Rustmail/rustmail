@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Download and system requirements
+description: Install Rustmail, a self-hosted Discord modmail bot, on Linux, macOS, Windows or Docker. Create the Discord application, invite the bot and download it.
 ---
 
 This guide covers downloading and setting up Rustmail on your system.

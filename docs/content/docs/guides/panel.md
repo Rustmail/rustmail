@@ -1,6 +1,6 @@
 ---
 title: Web Panel
-description: Using the administration interface
+description: Use the Rustmail web panel to read tickets, follow staff statistics, edit the configuration, create API keys and manage permissions.
 ---
 
 The Rustmail web panel provides browser-based administration for managing tickets, configuration, and permissions.

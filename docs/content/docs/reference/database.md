@@ -1,6 +1,6 @@
 ---
 title: Database Reference
-description: SQLite table structures
+description: The SQLite schema behind Rustmail. Tables for tickets, messages, reminders, snippets, API keys and permissions, with indexes, migrations and backups.
 ---
 
 Rustmail uses SQLite for persistent storage. The database file `db.sqlite` is created automatically on first run.
