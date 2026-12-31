@@ -2655,7 +2655,7 @@ dependencies = [
 
 [[package]]
 name = "rustmail"
-version = "1.2.4"
+version = "1.2.5"
 dependencies = [
  "async-trait",
  "axum",
@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "rustmail_panel"
-version = "1.2.4"
+version = "1.2.5"
 dependencies = [
  "ammonia",
  "chrono",
@@ -2713,7 +2713,7 @@ dependencies = [
 
 [[package]]
 name = "rustmail_types"
-version = "1.2.4"
+version = "1.2.5"
 dependencies = [
  "chrono-tz",
  "serde",
