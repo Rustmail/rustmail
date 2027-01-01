@@ -283,7 +283,7 @@ Staff can manage categories using the `/category` or `!category` command:
 - `!category on` / `off` - Enable or disable the category prompt globally
 - `!category timeout <seconds>` - Change how long the bot waits for the user to make a choice before routing to the default inbox category.
 
-When the category prompt is enabled, the bot will hold the user's initial messages in a queue and present them with interactive buttons. Once a category is selected (or the timeout expires), all queued messages are forwarded to the newly created ticket channel.
+When the category prompt is enabled, the bot will hold the user's initial messages in a queue and present them with interactive buttons. Once a category is selected (or the timeout expires), all queued messages are forwarded to the newly created ticket channel. If the ticket can't be opened or a message can't be forwarded, the user is told that their message did not reach the team and that they can send it again.
 
 ---
 

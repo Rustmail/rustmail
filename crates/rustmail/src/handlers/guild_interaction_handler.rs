@@ -156,3 +156,134 @@ impl EventHandler for InteractionHandler {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::*;
+
+    const CATEGORY_PROMPT: &str = "Please choose a category for your ticket. If you don't choose within 5 minutes, your ticket will be created in the default inbox.";
+
+    #[tokio::test]
+    async fn a_picked_category_opens_a_ticket_with_every_waiting_message() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "hello").await;
+        bot.receive_dm(user_id, "is anyone there?").await;
+        bot.receive_click(user_id, "Billing").await;
+
+        let tickets = bot.discord.channels_in(billing);
+        assert_eq!(tickets.len(), 1);
+        assert!(
+            bot.texts_in(tickets[0])
+                .ends_with(&["hello".to_string(), "is anyone there?".to_string()])
+        );
+        assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, WELCOME]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_that_the_ticket_of_their_picked_category_could_not_be_opened() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.delete_channel(billing);
+
+        bot.receive_dm(user_id, "hello").await;
+        bot.receive_click(user_id, "Billing").await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_can_send_their_message_again_after_their_ticket_could_not_be_opened() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.delete_channel(billing);
+        bot.receive_dm(user_id, "hello").await;
+        bot.receive_click(user_id, "Billing").await;
+
+        bot.receive_dm(user_id, "hello again").await;
+        bot.receive_click(user_id, "General").await;
+
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [CATEGORY_PROMPT, NOT_DELIVERED, CATEGORY_PROMPT, WELCOME]
+        );
+        let tickets = bot.discord.channels_in(bot.inbox);
+        assert_eq!(tickets.len(), 1);
+        assert_eq!(bot.texts_in(tickets[0]).last().unwrap(), "hello again");
+        assert!(!bot.texts_in(tickets[0]).contains(&"hello".to_string()));
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_however_many_waiting_messages_did_not_reach_their_ticket() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.make_new_channels_read_only();
+
+        bot.receive_dm(user_id, "hello").await;
+        bot.receive_dm(user_id, "is anyone there?").await;
+        bot.receive_click(user_id, "Billing").await;
+
+        assert_eq!(bot.discord.channels_in(billing).len(), 1);
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [CATEGORY_PROMPT, WELCOME, NOT_DELIVERED]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_that_their_waiting_message_could_not_be_read_back() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "hello").await;
+        bot.discord.make_received_messages_unreadable();
+        bot.receive_click(user_id, "Billing").await;
+
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [CATEGORY_PROMPT, WELCOME, NOT_DELIVERED]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_nothing_about_a_waiting_message_they_deleted() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "hello").await;
+        bot.discord.delete_received_messages();
+        bot.receive_click(user_id, "Billing").await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, WELCOME]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_who_clicks_twice_is_told_only_once_that_their_ticket_could_not_be_opened() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.delete_channel(billing);
+
+        bot.receive_dm(user_id, "hello").await;
+        tokio::join!(
+            bot.receive_click(user_id, "Billing"),
+            bot.receive_click(user_id, "Billing")
+        );
+
+        assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+}
