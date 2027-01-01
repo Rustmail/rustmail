@@ -2,9 +2,8 @@ use crate::components::ui::{Field, Select, ToggleRow, input_value, textarea_valu
 use crate::components::wizard::parts::StepNav;
 use crate::components::wizard::types::WizardData;
 use crate::i18n::yew::use_translation;
+use crate::utils::bot_language::bot_language_options;
 use yew::prelude::*;
-
-pub const LOCALES: [(&str, &str); 2] = [("en", "English (en)"), ("fr", "Français (fr)")];
 
 const TIMEZONES: [&str; 8] = [
     "UTC",
@@ -87,10 +86,6 @@ pub fn step5_language(props: &Step5Props) -> Html {
         Callback::from(move |checked: bool| state.set(checked))
     };
 
-    let locale_options: Vec<(AttrValue, AttrValue)> = LOCALES
-        .iter()
-        .map(|(code, name)| (AttrValue::from(*code), AttrValue::from(*name)))
-        .collect();
     let timezone_options: Vec<(AttrValue, AttrValue)> = TIMEZONES
         .iter()
         .map(|zone| (AttrValue::from(*zone), AttrValue::from(*zone)))
@@ -103,7 +98,7 @@ pub fn step5_language(props: &Step5Props) -> Html {
                     <Field label={i18n.t("wizard.steps.step5.language_label")}>
                         <Select
                             value={AttrValue::from((*locale).clone())}
-                            options={locale_options}
+                            options={bot_language_options()}
                             onchange={select_setter(&locale)}
                         />
                     </Field>

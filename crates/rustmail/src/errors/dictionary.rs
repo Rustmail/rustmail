@@ -2,6 +2,7 @@ use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use strum::IntoEnumIterator;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ErrorDictionary {
@@ -87,15 +88,6 @@ impl ErrorDictionary {
         match self.language {
             Language::English => load_english_messages(self),
             Language::French => load_french_messages(self),
-            Language::Spanish => load_spanish_messages(self),
-            Language::German => load_german_messages(self),
-            Language::Italian => load_italian_messages(self),
-            Language::Portuguese => load_portuguese_messages(self),
-            Language::Dutch => load_dutch_messages(self),
-            Language::Russian => load_russian_messages(self),
-            Language::Japanese => load_japanese_messages(self),
-            Language::Korean => load_korean_messages(self),
-            Language::Chinese => load_chinese_messages(self),
         }
     }
 }
@@ -103,29 +95,18 @@ impl ErrorDictionary {
 #[derive(Debug)]
 pub struct DictionaryManager {
     dictionaries: HashMap<Language, ErrorDictionary>,
-    fallback_language: Language,
 }
 
 impl DictionaryManager {
     pub fn new() -> Self {
         let mut manager = Self {
             dictionaries: HashMap::new(),
-            fallback_language: Language::English,
         };
 
-        manager.load_language(Language::English);
-        manager.load_language(Language::French);
+        for language in Language::iter() {
+            manager.load_language(language);
+        }
 
-        manager
-    }
-
-    pub fn with_fallback_language(fallback: Language) -> Self {
-        let mut manager = Self {
-            dictionaries: HashMap::new(),
-            fallback_language: fallback,
-        };
-        manager.load_language(Language::English);
-        manager.load_language(Language::French);
         manager
     }
 
@@ -147,13 +128,6 @@ impl DictionaryManager {
         count: Option<i64>,
     ) -> String {
         if let Some(dict) = self.get_dictionary(language)
-            && dict.get_message(key).is_some()
-        {
-            return dict.get_formatted_message(key, params, count);
-        }
-
-        if language != self.fallback_language
-            && let Some(dict) = self.get_dictionary(self.fallback_language)
             && dict.get_message(key).is_some()
         {
             return dict.get_formatted_message(key, params, count);

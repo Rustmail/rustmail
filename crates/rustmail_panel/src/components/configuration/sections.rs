@@ -2,8 +2,9 @@ use super::fields::{
     ColorField, Divider, FieldGrid, SettingsCard, TextAreaField, TextField, ToggleGrid, edit,
     join_ids, parse_id_list,
 };
-use crate::components::ui::ToggleRow;
+use crate::components::ui::{Field, Select, ToggleRow};
 use crate::i18n::yew::use_translation;
+use crate::utils::bot_language::bot_language_options;
 use rustmail_types::*;
 use yew::prelude::*;
 
@@ -471,35 +472,13 @@ pub fn language_settings(props: &SectionProps) -> Html {
     html! {
         <SectionCard section={SettingsSection::Languages}>
             <FieldGrid>
-                <TextField
-                    label={t("default")}
-                    placeholder="fr"
-                    mono=true
-                    value={language.default_language.clone()}
-                    on_change={edit(config, |cfg, value: String| cfg.language.default_language = value)}
-                />
-                <TextField
-                    label={t("fallback")}
-                    help={t("fallback_help")}
-                    placeholder="en"
-                    mono=true
-                    value={language.fallback_language.clone()}
-                    on_change={edit(config, |cfg, value: String| cfg.language.fallback_language = value)}
-                />
-                <TextField
-                    label={t("supported")}
-                    help={t("supported_help")}
-                    placeholder={t("supported_placeholder")}
-                    mono=true
-                    value={language.supported_languages.join(", ")}
-                    on_change={edit(config, |cfg, value: String| {
-                        cfg.language.supported_languages = value
-                            .split(',')
-                            .map(|s| s.trim().to_string())
-                            .filter(|s| !s.is_empty())
-                            .collect();
-                    })}
-                />
+                <Field label={t("default")}>
+                    <Select
+                        value={language.default_language.clone()}
+                        options={bot_language_options()}
+                        onchange={edit(config, |cfg, value: String| cfg.language.default_language = value)}
+                    />
+                </Field>
             </FieldGrid>
         </SectionCard>
     }
