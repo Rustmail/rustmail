@@ -394,3 +394,21 @@ impl Default for DictionaryManager {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    fn keys(language: Language) -> BTreeSet<String> {
+        ErrorDictionary::new(language)
+            .messages
+            .into_keys()
+            .collect()
+    }
+
+    #[test]
+    fn every_text_exists_in_english_and_in_french() {
+        assert_eq!(keys(Language::English), keys(Language::French));
+    }
+}
