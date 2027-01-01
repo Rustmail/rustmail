@@ -143,6 +143,12 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Une erreur s'est produite lors de l'envoi du message"),
     );
     dict.messages.insert(
+        "message.not_delivered".to_string(),
+        DictionaryMessage::new(
+            "Votre message n'est pas parvenu à l'équipe. Vous pouvez le renvoyer.",
+        ),
+    );
+    dict.messages.insert(
         "message.too_long".to_string(),
         DictionaryMessage::new("Message trop long")
             .with_description("Les messages Discord ne peuvent pas dépasser 2000 caractères"),
