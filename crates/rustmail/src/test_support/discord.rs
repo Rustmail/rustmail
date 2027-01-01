@@ -4,7 +4,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use serenity::all::{ChannelId, Http, HttpBuilder, Permissions};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -35,6 +35,8 @@ struct Guild {
     members: HashMap<u64, Value>,
     channels: HashMap<u64, Value>,
     dm_channels: HashMap<u64, ChannelId>,
+    read_only_channels: HashSet<u64>,
+    new_channels_are_read_only: bool,
     written_messages: Vec<WrittenMessage>,
     received_messages: HashMap<u64, Value>,
 }
@@ -60,6 +62,8 @@ impl FakeDiscord {
             members: HashMap::from([(owner_id, member(owner_id, &[]))]),
             channels: HashMap::new(),
             dm_channels: HashMap::new(),
+            read_only_channels: HashSet::new(),
+            new_channels_are_read_only: false,
             written_messages: Vec::new(),
             received_messages: HashMap::new(),
         }));
@@ -190,6 +194,10 @@ impl FakeDiscord {
         let mut guild = self.guild.lock().unwrap();
         let channel = guild.channels.get_mut(&channel_id.get()).expect("channel");
         channel["parent_id"] = json!(category.to_string());
+    }
+
+    pub fn make_new_channels_read_only(&self) {
+        self.guild.lock().unwrap().new_channels_are_read_only = true;
     }
 
     pub fn delete_channel(&self, channel_id: ChannelId) {
@@ -333,6 +341,9 @@ async fn create_channel(
         return refused(StatusCode::BAD_REQUEST, 50035);
     }
     let channel_id = guild.add_ticket_channel(Some(ChannelId::new(discord_category)));
+    if guild.new_channels_are_read_only {
+        guild.read_only_channels.insert(channel_id.get());
+    }
     (
         StatusCode::CREATED,
         Json(guild.channels[&channel_id.get()].clone()),
@@ -403,6 +414,9 @@ fn write_message(
     let mut guild = guild.lock().unwrap();
     if !guild.channels.contains_key(&channel_id) {
         return found_or(None, 10003);
+    }
+    if guild.read_only_channels.contains(&channel_id) {
+        return refused(StatusCode::FORBIDDEN, 50013);
     }
     let content = payload["content"].as_str().unwrap_or_default();
     let message = message(message_id, channel_id, user(1), content);

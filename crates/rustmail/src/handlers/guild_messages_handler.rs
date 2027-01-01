@@ -108,7 +108,7 @@ async fn manage_incoming_message(
             drop(guard);
             return Ok(());
         }
-        create_channel(ctx, msg, config).await;
+        create_channel(ctx, msg, config).await?;
     }
 
     drop(guard);
@@ -467,6 +467,31 @@ mod tests {
         assert_eq!(tickets.len(), 1);
         assert_eq!(bot.texts_in(tickets[0]).last().unwrap(), "hello");
         assert_eq!(bot.texts_sent_to(user_id), [WELCOME]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_that_their_ticket_could_not_be_opened() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.delete_channel(bot.inbox);
+
+        bot.receive_dm(user_id, "hello").await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_that_their_first_message_did_not_reach_the_opened_ticket() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.make_new_channels_read_only();
+
+        bot.receive_dm(user_id, "hello").await;
+
+        assert_eq!(bot.discord.channels_in(bot.inbox).len(), 1);
+        assert_eq!(bot.texts_sent_to(user_id), [WELCOME, NOT_DELIVERED]);
         bot.db.cleanup().await;
     }
 }

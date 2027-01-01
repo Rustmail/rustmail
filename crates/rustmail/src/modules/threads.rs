@@ -19,14 +19,11 @@ pub async fn create_or_get_thread_for_user(
     user_id: UserId,
     discord_category_override: Option<u64>,
     ticket_category_id: Option<&str>,
-) -> Result<(ChannelId, bool), Box<dyn std::error::Error + Send + Sync>> {
-    let pool = match &config.db_pool {
-        Some(pool) => pool,
-        None => {
-            eprintln!("Database pool is not set in config.");
-            return Err("Database pool not available".into());
-        }
-    };
+) -> ModmailResult<(ChannelId, bool)> {
+    let pool = config
+        .db_pool
+        .as_ref()
+        .ok_or_else(database_connection_failed)?;
 
     let username = match user_id.to_user(ctx).await {
         Ok(u) => u.name.clone(),
@@ -99,7 +96,7 @@ pub async fn create_or_get_thread_for_user(
     Ok((target_channel_id, is_new_thread))
 }
 
-pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) {
+pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) -> ModmailResult<()> {
     let community_guild_id = GuildId::new(config.bot.get_community_guild_id());
     if (community_guild_id.member(&ctx.http, msg.author.id).await).is_err() {
         let error_msg = get_translated_message(
@@ -118,7 +115,7 @@ pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) {
                 .reply_to_msg_with_error(ctx, msg, &error)
                 .await;
         }
-        return;
+        return Ok(());
     }
 
     const MAX_ATTACHMENT_SIZE: u32 = 8 * 1024 * 1024;
@@ -136,22 +133,15 @@ pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) {
                 .send(true)
                 .await;
 
-            return;
+            return Ok(());
         }
     }
 
     let (target_channel_id, _is_new_thread) =
-        match create_or_get_thread_for_user(ctx, config, msg.author.id, None, None).await {
-            Ok(res) => res,
-            Err(e) => {
-                eprintln!("Failed to create or get thread: {}", e);
-                return;
-            }
-        };
+        create_or_get_thread_for_user(ctx, config, msg.author.id, None, None).await?;
 
-    if let Err(e) = send_to_thread(ctx, target_channel_id, msg, config, false).await {
-        eprintln!("Failed to forward message to thread: {:?}", e);
-    }
+    send_to_thread(ctx, target_channel_id, msg, config, false).await?;
+    Ok(())
 }
 
 fn parse_thread_interaction(custom_id: &str) -> Option<String> {
