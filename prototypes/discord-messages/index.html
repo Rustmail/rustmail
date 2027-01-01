@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: how should Rustmail's own messages look on Discord?
+     Today + four styles, ?variant=today|A|B|C|D, same real messages in each. Nothing here ships. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: Rustmail messages on Discord</title>
+<style>
+:root { color-scheme: dark; --bg:#313338; --side:#2b2d31; --embed:#2b2d31; --text:#dbdee1; --strong:#f2f3f5; --muted:#949ba4; --line:#3f4147; --code:#1e1f22; --hover:#2e3035; --mention-bg:#3c4270; --mention:#c9cdfb; --eph:#383a52; }
+[data-theme="light"] { color-scheme: light; --bg:#ffffff; --side:#f2f3f5; --embed:#f2f3f5; --text:#313338; --strong:#060607; --muted:#5c5e66; --line:#d9dbdf; --code:#e3e5e8; --hover:#f7f7f8; --mention-bg:#dfe2fd; --mention:#3a48b8; --eph:#eceefe; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.375 "gg sans","Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif; }
+button { font:inherit; color:inherit; cursor:pointer; }
+button:focus-visible { outline:2px solid #5865f2; outline-offset:2px; }
+
+.tools { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:10px 16px; background:var(--side); border-bottom:1px solid var(--line); font-size:13px; }
+.group { display:flex; align-items:center; gap:6px; color:var(--muted); }
+.seg { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.seg button { border:0; background:transparent; padding:4px 10px; color:var(--text); }
+.seg button[aria-pressed="true"] { background:#5865f2; color:#fff; }
+.note { max-width:900px; margin:16px auto 0; padding:0 16px; font-size:14px; color:var(--muted); }
+.note b { color:var(--strong); }
+.note ul { margin:6px 0 0; padding-left:18px; }
+
+main { max-width:900px; margin:8px auto 120px; padding:0 0 24px; }
+.msg { display:grid; grid-template-columns:40px minmax(0,1fr) 120px; gap:0 16px; padding:8px 16px; }
+.msg:hover { background:var(--hover); }
+.msg.eph { background:var(--eph); }
+.av { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:600; }
+.who { font-weight:500; color:var(--strong); }
+.app { background:#5865f2; color:#fff; font-size:10px; font-weight:600; border-radius:4px; padding:1px 5px; margin-left:4px; vertical-align:2px; }
+.when { color:var(--muted); font-size:12px; margin-left:6px; }
+.used { grid-column:2; font-size:13px; color:var(--muted); }
+.used b { color:#949cf7; font-weight:500; }
+.kind { justify-self:end; align-self:start; font-size:11px; color:var(--muted); border:1px dashed var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap; }
+body.nokinds .kind { visibility:hidden; }
+.body { overflow-wrap:anywhere; white-space:pre-wrap; }
+.body strong { color:var(--strong); font-weight:600; }
+code { background:var(--code); border-radius:4px; padding:1px 4px; font:13.6px/1.3 Consolas,"Liberation Mono",Menlo,monospace; }
+.men { background:var(--mention-bg); color:var(--mention); border-radius:3px; padding:0 2px; font-weight:500; }
+.sub { font-size:13px; color:var(--muted); line-height:1.45; white-space:pre-wrap; }
+.sub strong { color:var(--muted); }
+.only { font-size:12px; color:var(--muted); margin-top:4px; }
+.only u { text-decoration:none; color:#00a8fc; }
+
+.embed { display:inline-block; max-width:520px; margin-top:4px; padding:10px 16px 12px 12px; border-left:4px solid var(--bar,#888); border-radius:4px; background:var(--embed); font-size:14px; line-height:1.35; }
+.embed .author { display:flex; align-items:center; gap:8px; font-weight:600; font-size:14px; color:var(--strong); margin-bottom:6px; }
+.embed .author i { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:11px; color:#fff; }
+.embed .title { font-weight:600; font-size:16px; color:var(--strong); margin-bottom:6px; }
+.embed .desc { white-space:pre-wrap; overflow-wrap:anywhere; }
+.embed .desc strong { color:var(--strong); }
+.embed .quote { border-left:4px solid var(--line); padding-left:10px; }
+.embed .fields { display:grid; gap:8px; margin-top:8px; }
+.embed .fields b { display:block; color:var(--strong); font-size:13px; }
+.embed .foot { margin-top:8px; font-size:12px; color:var(--muted); }
+a { color:#00a8fc; }
+.btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.btns span { padding:6px 14px; border-radius:6px; color:#fff; font-size:14px; font-weight:500; }
+.b-primary{background:#5865f2}.b-success{background:#248046}.b-danger{background:#da373c}.b-secondary{background:#4e5058}
+
+.switch { position:fixed; left:50%; bottom:20px; translate:-50% 0; z-index:3; display:flex; align-items:center; gap:4px; background:#fff; color:#111; border-radius:999px; padding:6px; box-shadow:0 6px 24px #0008; font-size:14px; }
+.switch button { border:0; background:#ececf0; color:#111; width:36px; height:36px; border-radius:50%; font-size:16px; }
+.switch output { min-width:210px; text-align:center; font-weight:600; }
+@media (max-width:640px) { .msg { grid-template-columns:40px minmax(0,1fr); } .kind { grid-column:2; justify-self:start; margin-top:4px; } .switch output { min-width:150px; } }
+</style>
+</head>
+<body>
+<div class="tools" id="tools"></div>
+<div class="note" id="note"></div>
+<main id="chat"></main>
+<div class="switch"><button id="prev" aria-label="Previous style">←</button><output id="label"></output><button id="next" aria-label="Next style">→</button></div>
+
+<script>
+const VARIANTS = ['today', 'A', 'B', 'C', 'D'];
+const NAMES = { today: 'Today', A: 'A: Titled card', B: 'B: Plain lines', C: 'C: Weight follows kind', D: 'D: C with icons' };
+const NOTES = {
+  today: ['What Rustmail sends now, with its real texts.', [
+    'Errors always use one layout (title, footer, no author). Everything else uses another.',
+    'Switch to French: the title, the footer and the ticket recap stay in English.',
+    'The raw technical cause is shown, to Users too.']],
+  A: ['Every message is an embed with a title. Details sit in labelled fields.', [
+    'The title says the kind before you read anything. Easiest to recognise, takes the most room.',
+    'The Transcript only stores the description today: titles and fields would need to be stored too.',
+    'One colour per kind, chosen away from the User and Staff reply colours.']],
+  B: ['No embed at all: an icon, one sentence, and small text under it.', [
+    'Takes the least room, and never looks like a User message or a Staff reply, which stay embeds.',
+    'No colour: the icon alone carries the kind. An important warning stands out less.',
+    'The Transcript stores everything without any change.']],
+  C: ['The shape depends on how much it matters.', [
+    'Confirmations and information are one quiet line. Anything that needs attention is a short embed, without a title.',
+    'The first sentence is bold and replaces the title. No icon: colour and position do the work.',
+    'Two shapes to maintain instead of one.']],
+  D: ['C, with an icon in front of anything that went wrong or needs attention.', [
+    'Confirmations and information stay quiet lines. Long answers (see !logs) and choices become embeds.',
+    'The icon repeats what the colour says, for people who can’t tell the colours apart.',
+    'Usage errors and refusals share a colour: the icon tells them apart.']],
+};
+const KINDS = {
+  confirmation: { en: 'Confirmation', fr: 'Confirmation', icon: '✅', color: '#1abc9c', title: { en: 'Done', fr: 'C’est fait' } },
+  information: { en: 'Information', fr: 'Information', icon: 'ℹ️', color: '#99aab5', title: { en: 'Information', fr: 'Information' } },
+  warning: { en: 'Warning', fr: 'Avertissement', icon: '⚠️', color: '#f0b232', title: { en: 'Warning', fr: 'Attention' } },
+  usage: { en: 'Usage error', fr: 'Erreur d’utilisation', icon: '✏️', color: '#e67e22', title: { en: 'Check the command', fr: 'Commande à corriger' } },
+  refusal: { en: 'Refusal', fr: 'Refus', icon: '🚫', color: '#e67e22', title: { en: 'Not possible', fr: 'Impossible' } },
+  unexpected: { en: 'Unexpected error', fr: 'Erreur inattendue', icon: '❌', color: '#ed4245', title: { en: 'Something went wrong', fr: 'Un problème est survenu' } },
+};
+const WORDS = {
+  expected: { en: 'Expected', fr: 'Attendu' }, example: { en: 'Example', fr: 'Exemple' }, usage: { en: 'Usage', fr: 'Utilisation' },
+  code: { en: 'Code', fr: 'Code' }, only: { en: 'Only you can see this', fr: 'Vous seul pouvez voir ceci' },
+  dismiss: { en: 'Dismiss message', fr: 'Supprimer le message' }, used: { en: 'used', fr: 'a utilisé' },
+};
+const both = (en, fr) => ({ en, fr });
+const SCENES = {
+  staff: [
+    { kind: 'information',
+      today: both('ACCOUNT AGE **4 years, 2 month**, ID **410283317745909761**\nNICKNAME **lena.k**, JOINED **1 year, 3 month** ago\n\nThis user has {count} previous rustmail ticket(s). Use `!logs` to view them.',
+                  'ACCOUNT AGE **4 years, 2 month**, ID **410283317745909761**\nNICKNAME **lena.k**, JOINED **1 year, 3 month** ago\n\nCet utilisateur a **3** ancien(s) ticket(s) rustmail. Utilisez `!logs` pour les voir.'),
+      main: both('New ticket from **lena.k**.', 'Nouveau ticket de **lena.k**.'),
+      detail: both('Account created 4 years ago. Joined 1 year ago. 3 past tickets: `!logs`', 'Compte créé il y a 4 ans. Sur le serveur depuis 1 an. 3 anciens tickets : `!logs`') },
+    { from: 'user', text: both('Hi, I was charged twice for my order last night. Can you check?', 'Bonjour, ma commande d’hier soir a été débitée deux fois. Vous pouvez vérifier ?') },
+    { cmd: { text: '!take', slash: '/take' }, kind: 'confirmation',
+      today: both("The ticket is now taken by @Maya.\nDue to **Discord's API**, the channel name change may take up to **10 minutes**.", 'Le ticket est maintenant pris en charge par @Maya.\nA cause de **l’API de Discord**, le changement de nom du salon peut prendre jusqu’à **10 minutes**.'),
+      main: both('@Maya took this ticket.', '@Maya prend ce ticket en charge.'),
+      detail: both('The channel can take up to 10 minutes to change name.', 'Le nom du salon peut mettre jusqu’à 10 minutes à changer.') },
+    { from: 'staff', n: 4, text: both('Hello! I can see both payments. Give me a moment to look into it.', 'Bonjour ! Je vois bien les deux paiements. Je regarde tout de suite.') },
+    { cmd: { text: '!close soon', slash: '/close time_before_close:soon' }, kind: 'usage', err: 'Command', sev: 'low',
+      today: both('Invalid arguments: soon', 'Arguments invalides : soon'),
+      main: both('`soon` is not a duration.', '`soon` n’est pas une durée.'),
+      expected: both('a number followed by `s`, `m`, `h` or `d`', 'un nombre suivi de `s`, `m`, `h` ou `d`'),
+      example: { text: both('!close 2h', '!close 2h'), slash: both('/close time_before_close:2h', '/close time_before_close:2h') } },
+    { textOnly: true, cmd: { text: '!snippet create refund' }, kind: 'usage', err: 'Command', sev: 'low',
+      today: both('Usage: `!snippet create <key> <content>`', 'Usage : `!snippet create <clé> <contenu>`'),
+      main: both('The snippet’s content is missing.', 'Il manque le contenu du snippet.'),
+      usage: both('!snippet create <key> <content>', '!snippet create <clé> <contenu>'),
+      example: { text: both('!snippet create refund Your refund is on its way.', '!snippet create refund Votre remboursement est en route.') } },
+    { cmd: { text: '!snippet show refnd', slash: '/snippet show key:refnd' }, kind: 'refusal', err: 'Command', sev: 'low',
+      today: both('Snippet `refnd` not found.', 'Snippet `refnd` introuvable.'),
+      main: both('There is no snippet named `refnd`.', 'Aucun snippet ne s’appelle `refnd`.'),
+      detail: { text: both('See them all with `!snippet list`.', 'Pour tous les voir : `!snippet list`.'), slash: both('See them all with `/snippet list`.', 'Pour tous les voir : `/snippet list`.') } },
+    { cmd: { text: '!addmod @Billing', slash: '/addmod target:@Billing' }, kind: 'warning',
+      today: both('Added 4/5 member(s) of role @Billing to the ticket. 1 could not be added.', "4/5 membre(s) du rôle @Billing ont été ajoutés au ticket. 1 n'ont pas pu être ajoutés."),
+      main: both('4 of the 5 members of @Billing now have access to this ticket.', '4 des 5 membres de @Billing ont maintenant accès à ce ticket.'),
+      detail: both('One member could not be added. Try again with their name.', 'Un membre n’a pas pu être ajouté. Réessayez avec son nom.') },
+    { cmd: { text: '!close 2h', slash: '/close time_before_close:2h' }, kind: 'confirmation',
+      todayFirst: both('⚠️ Warning: A closure was already scheduled in 45m. It will be replaced by the new one.', '⚠️ Attention : Une fermeture était déjà programmée dans 45m. Elle sera remplacée par la nouvelle.'),
+      today: both('This ticket will be closed in 2h0m.', 'Ce ticket sera fermé dans 2h0m.'),
+      main: both('This ticket will close in 2 hours.', 'Ce ticket sera fermé dans 2 heures.'),
+      detail: both('Replaces the closure planned in 45 minutes. A new message from **lena.k** cancels it.', 'Remplace la fermeture prévue dans 45 minutes. Un nouveau message de **lena.k** l’annule.') },
+    { from: 'user', text: both('One more thing, here is the receipt.', 'Encore une chose, voici le reçu.') },
+    { kind: 'information',
+      today: both('Scheduled closure has been automatically canceled because a message was received.', 'La fermeture programmée a été automatiquement annulée car un message a été reçu.'),
+      main: both('The scheduled closure is canceled: **lena.k** wrote a new message.', 'La fermeture programmée est annulée : **lena.k** a écrit un nouveau message.') },
+    { cmd: { text: '!snippet list', slash: '/snippet list' }, kind: 'unexpected', err: 'Database', sev: 'high', ref: '7KQ2M',
+      today: both('Database query failed: (code: 5) database is locked', 'Échec de la requête de base de données : (code: 5) database is locked'),
+      main: both('Something went wrong, and the command did not finish.', 'Un problème est survenu, et la commande n’a pas abouti.'),
+      detail: both('Try again. If it happens again, give this code to the person who runs the bot.', 'Réessayez. Si cela se reproduit, donnez ce code à la personne qui gère le bot.') },
+    { cmd: { text: '!logs', slash: '/logs' }, kind: 'information',
+      today: both('**#12** | 🎫 9f2c41d8 | 🔒 2026-11-03 14:20:11\n**#9** | 🎫 51ab07e3 | 🔒 2026-08-19 09:02:45\n**#4** | 🎫 c80d9f12 | 🔒 2026-02-27 18:37:02\n\nPage 1/1 ( 🧾 3 )', '**#12** | 🎫 9f2c41d8 | 🔒 2026-11-03 14:20:11\n**#9** | 🎫 51ab07e3 | 🔒 2026-08-19 09:02:45\n**#4** | 🎫 c80d9f12 | 🔒 2026-02-27 18:37:02\n\nPage 1/1 ( 🧾 3 )'),
+      main: both('3 past tickets for **lena.k**', '3 anciens tickets de **lena.k**'),
+      body: both('~Ticket 12~ opened 11/3/2026 2:20 PM\n~Ticket 9~ opened 8/19/2026 9:02 AM\n~Ticket 4~ opened 2/27/2026 6:37 PM', '~Ticket 12~ ouvert le 03/11/2026 14:20\n~Ticket 9~ ouvert le 19/08/2026 09:02\n~Ticket 4~ ouvert le 27/02/2026 18:37') },
+    { kind: 'warning',
+      today: both('⚠️ **ALERT** : User **lena.k** (ID: 410283317745909761) has left the server.\n\nThe thread remains open but you can no longer send messages to this user.', "⚠️ **ALERTE** : L'utilisateur **lena.k** (ID: 410283317745909761) a quitté le serveur.\n\nLe thread reste ouvert mais vous ne pouvez plus envoyer de messages à cet utilisateur."),
+      main: both('**lena.k** left the server.', '**lena.k** a quitté le serveur.'),
+      detail: both('You can still read this ticket, but nothing you send will reach them.', 'Vous pouvez encore lire ce ticket, mais vos réponses n’arriveront plus.'),
+      buttons: [['success', both('Keep open', 'Laisser ouvert')], ['danger', both('Close', 'Fermer')]] },
+  ],
+  user: [
+    { from: 'me', text: both('Hi, I was charged twice for my order last night. Can you check?', 'Bonjour, ma commande d’hier soir a été débitée deux fois. Vous pouvez vérifier ?') },
+    { kind: 'information',
+      today: both("Please choose a category for your ticket. If you don't choose within 5 minutes, your ticket will be created in the default inbox.", 'Merci de choisir une catégorie pour votre ticket. Si vous ne choisissez pas dans les 5 minutes, votre ticket sera créé dans la catégorie par défaut.'),
+      main: both('What is your ticket about?', 'De quoi parle votre ticket ?'),
+      detail: both('If you don’t choose within 5 minutes, it is sent as “General”.', 'Sans choix de votre part dans les 5 minutes, il est envoyé dans « Général ».'),
+      buttons: [['primary', both('Billing', 'Paiement')], ['primary', both('Bug report', 'Bug')], ['secondary', both('General', 'Général')]] },
+    { owner: both('Thanks for your message! The team will answer you here.', 'Merci pour votre message ! L’équipe vous répondra ici.') },
+    { from: 'staff', dm: true, text: both('Hello! I can see both payments. Give me a moment to look into it.', 'Bonjour ! Je vois bien les deux paiements. Je regarde tout de suite.') },
+    { from: 'me', text: both('Here is a video of the problem. [video.mp4, 12 MB]', 'Voici une vidéo du problème. [video.mp4, 12 Mo]') },
+    { kind: 'refusal',
+      today: both('Your attachment is too large! Discord has a file size limit of 8 MB for attachments. Please reduce the file size or send a link.', 'Votre pièce jointe est trop volumineuse ! Discord a une limite de taille de fichier de 8 Mo pour les pièces jointes. Veuillez réduire la taille du fichier ou envoyer un lien.'),
+      main: both('Your message was not sent: the file is over 8 MB.', 'Votre message n’a pas été envoyé : le fichier dépasse 8 Mo.'),
+      detail: both('Send a smaller file, or a link to it.', 'Envoyez un fichier plus petit, ou un lien.') },
+    { from: 'me', text: both('Ok, here is a link instead.', 'D’accord, voici un lien.') },
+    { kind: 'unexpected', err: 'Validation', sev: 'low', ref: 'X4T9B', twice: true,
+      today: both('Invalid input: Failed to forward message: Discord error: Discord API error: Missing Permissions', 'Entrée invalide : Failed to forward message: Discord error: Discord API error: Missing Permissions'),
+      main: both('Your message did not reach the team.', 'Votre message n’est pas arrivé à l’équipe.'),
+      detail: both('Please send it again in a few minutes. If it happens again, give them this code.', 'Renvoyez-le dans quelques minutes. Si cela se reproduit, donnez-leur ce code.') },
+    { from: 'me', text: both('Hello?', 'Il y a quelqu’un ?') },
+    { kind: 'refusal',
+      today: both('🔧 The support system is currently undergoing maintenance. Your message could not be processed. Please try again later.', "🔧 Le système de support est actuellement en maintenance. Votre message n'a pas pu être traité. Veuillez réessayer plus tard."),
+      main: both('Your message was not sent: support is under maintenance.', 'Votre message n’a pas été envoyé : le support est en maintenance.'),
+      detail: both('Please try again later.', 'Réessayez plus tard.') },
+  ],
+};
+
+const params = new URLSearchParams(location.search);
+const pick = (key, allowed) => allowed.includes(params.get(key)) ? params.get(key) : allowed[0];
+const state = { variant: pick('variant', VARIANTS), scene: pick('scene', ['staff', 'user']), lang: pick('lang', ['en', 'fr']), surface: pick('surface', ['text', 'slash']), theme: pick('theme', ['dark', 'light']), kinds: pick('kinds', ['on', 'off']) };
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/~([^~]+)~/g, '<a>$1</a>').replace(/@(Maya|Billing)/g, '<span class="men">@$1</span>');
+const t = v => v && (v.text || v.slash ? t(v[state.surface]) : v[state.lang]);
+const w = k => WORDS[k][state.lang];
+const code = s => '<code>' + esc(s) + '</code>';
+const buttons = m => m.buttons ? '<div class="btns">' + m.buttons.map(([s, l]) => `<span class="b-${s}">${esc(l[state.lang])}</span>`).join('') + '</div>' : '';
+const embed = (color, inner) => `<div class="embed" style="--bar:${color}">${inner}</div>`;
+const author = (name, color, letter) => `<div class="author"><i style="background:${color}">${letter}</i>${name}</div>`;
+const usageOf = m => m.usage && m.usage[state.lang];
+
+function renderToday(m) {
+  const speak = text => embed('#faa81a', author('Rustmail', '#23272a', 'R') + `<div class="desc quote">${md(text)}</div>`);
+  if (!m.err) return (m.todayFirst ? speak(t(m.todayFirst)) + '<br>' : '') + speak(t(m.today)) + buttons(m);
+  const look = { low: ['#f1c40f', 'ℹ️'], high: ['#e74c3c', '❌'] }[m.sev];
+  const one = embed(look[0], `<div class="title">${look[1]} Error</div><div class="desc">${md(t(m.today))}</div><div class="foot">Error Type: ${m.err} | Language: ${state.lang} • 21:04</div>`);
+  return m.twice ? one + '<br>' + one : one;
+}
+
+function renderA(m) {
+  const k = KINDS[m.kind], fields = [];
+  if (m.expected) fields.push([w('expected'), md(t(m.expected))]);
+  if (usageOf(m)) fields.push([w('usage'), code(usageOf(m))]);
+  if (m.example) fields.push([w('example'), code(t(m.example))]);
+  return embed(k.color, `<div class="title">${k.icon} ${k.title[state.lang]}</div><div class="desc">${md(t(m.main))}${m.detail ? '\n' + md(t(m.detail)) : ''}${m.body ? '\n' + md(t(m.body)) : ''}</div>`
+    + (fields.length ? '<div class="fields">' + fields.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('') + '</div>' : '')
+    + (m.ref ? `<div class="foot">${w('code')} ${m.ref}</div>` : '')) + buttons(m);
+}
+
+function renderB(m) {
+  const k = KINDS[m.kind], lines = [], colon = state.lang === 'fr' ? ' : ' : ': ';
+  if (m.detail) lines.push(md(t(m.detail)));
+  if (m.expected) lines.push(w('expected') + colon + md(t(m.expected)));
+  if (usageOf(m)) lines.push(w('usage') + colon + code(usageOf(m)));
+  if (m.example) lines.push(w('example') + colon + code(t(m.example)));
+  if (m.ref) lines.push(w('code') + colon + code(m.ref));
+  return `<div class="body">${k.icon} ${md(t(m.main))}${m.body ? '\n' + md(t(m.body)) : ''}</div>` + (lines.length ? `<div class="sub">${lines.join('\n')}</div>` : '') + buttons(m);
+}
+
+function renderC(m, icons = false) {
+  const k = KINDS[m.kind], colon = state.lang === 'fr' ? ' : ' : ': ';
+  if (['confirmation', 'information'].includes(m.kind) && !m.buttons && !m.body)
+    return `<div class="body">${md(t(m.main))}</div>` + (m.detail ? `<div class="sub">${md(t(m.detail))}</div>` : '');
+  const lines = [];
+  if (m.detail) lines.push(md(t(m.detail)));
+  if (m.expected) lines.push(w('expected') + colon + md(t(m.expected)));
+  if (usageOf(m)) lines.push(w('usage') + colon + code(usageOf(m)));
+  if (m.example) lines.push(w('example') + colon + code(t(m.example)));
+  if (m.body) lines.push(md(t(m.body)));
+  const icon = icons && m.kind !== 'information' ? k.icon + ' ' : '';
+  const first = icon + md(t(m.main)).replace(/<\/?strong>/g, '');
+  return embed(k.color, `<div class="desc"><strong>${first}</strong>${lines.length ? '\n' + lines.join('\n') : ''}</div>` + (m.ref ? `<div class="foot">${w('code')} ${m.ref}</div>` : '')) + buttons(m);
+}
+const RENDER = { today: renderToday, A: renderA, B: renderB, C: m => renderC(m), D: m => renderC(m, true) };
+
+const head = (name, app) => `<div><span class="who">${name}</span>${app ? '<span class="app">APP</span>' : ''}<span class="when">21:04</span></div>`;
+const row = ({ name, letter, color, app, used, inner, kind, eph }) => `<div class="msg${eph ? ' eph' : ''}">${used ? `<div class="used">${used}</div>` : ''}<div class="av" style="background:${color};grid-column:1">${letter}</div><div>${head(name, app)}${inner}${eph ? `<div class="only">👁 ${w('only')} · <u>${w('dismiss')}</u></div>` : ''}</div>${kind ? `<div class="kind">${kind}</div>` : ''}</div>`;
+const bot = o => row({ name: 'Rustmail', letter: 'R', color: '#23272a', app: true, ...o });
+
+function renderMessage(m) {
+  if (m.textOnly && state.surface === 'slash') return '';
+  if (m.from === 'me') return row({ name: 'lena.k', letter: 'L', color: '#9b59b6', inner: `<div class="body">${md(t(m.text))}</div>` });
+  if (m.from === 'user') return bot({ inner: embed('#5865f2', author('lena.k', '#9b59b6', 'L') + `<div class="desc quote">${md(t(m.text))}</div>`) });
+  if (m.from === 'staff') return bot({ inner: embed('#57f287', author('Maya  (Support)', '#2d7d46', 'M') + `<div class="desc quote">${md(t(m.text))}</div>` + (m.dm ? '' : `<div class="foot">Message #${m.n} • !edit ${m.n} ${state.lang === 'fr' ? 'pour modifier' : 'to edit'}</div>`)) });
+  if (m.owner) return bot({ inner: embed('#faa81a', author('Rustmail', '#23272a', 'R') + `<div class="desc quote">${md(t(m.owner))}</div>`), kind: state.lang === 'fr' ? 'Texte du propriétaire' : 'Owner’s own text' });
+  const isError = ['usage', 'refusal', 'unexpected'].includes(m.kind);
+  const slash = m.cmd && state.surface === 'slash';
+  const typed = m.cmd && !slash ? row({ name: 'Maya', letter: 'M', color: '#2d7d46', inner: `<div class="body">${md(m.cmd.text)}</div>` }) : '';
+  return typed + bot({ inner: RENDER[state.variant](m), kind: KINDS[m.kind][state.lang],
+    used: slash ? `↱ Maya ${w('used')} <b>${esc(m.cmd.slash)}</b>` : '', eph: slash && isError && state.variant !== 'today' });
+}
+
+const TOOLS = [['scene', 'Channel', [['staff', 'Ticket (Staff)'], ['user', 'DM (User)']]], ['lang', 'Language', [['en', 'English'], ['fr', 'Français']]], ['surface', 'Surface', [['text', 'Text'], ['slash', 'Slash']]], ['theme', 'Theme', [['dark', 'Dark'], ['light', 'Light']]], ['kinds', 'Kind labels', [['on', 'On'], ['off', 'Off']]]];
+function render() {
+  history.replaceState(null, '', '?' + new URLSearchParams(state));
+  document.documentElement.dataset.theme = state.theme;
+  document.body.classList.toggle('nokinds', state.kinds === 'off');
+  tools.innerHTML = '<b>PROTOTYPE</b>' + TOOLS.map(([key, label, opts]) => `<div class="group">${label}<div class="seg">${opts.map(([v, l]) => `<button data-key="${key}" data-value="${v}" aria-pressed="${state[key] === v}">${l}</button>`).join('')}</div></div>`).join('');
+  const [lead, points] = NOTES[state.variant];
+  note.innerHTML = `<b>${NAMES[state.variant]}.</b> ${lead}<ul>${points.map(p => `<li>${p}</li>`).join('')}</ul>`;
+  chat.innerHTML = SCENES[state.scene].map(renderMessage).join('');
+  label.textContent = NAMES[state.variant];
+}
+const [tools, note, chat, label] = ['tools', 'note', 'chat', 'label'].map(id => document.getElementById(id));
+const cycle = d => { state.variant = VARIANTS[(VARIANTS.indexOf(state.variant) + d + VARIANTS.length) % VARIANTS.length]; render(); };
+tools.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state[b.dataset.key] = b.dataset.value; render(); } });
+document.getElementById('prev').onclick = () => cycle(-1);
+document.getElementById('next').onclick = () => cycle(1);
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1); });
+render();
+</script>
+</body>
+</html>
