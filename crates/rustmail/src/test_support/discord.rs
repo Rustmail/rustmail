@@ -23,13 +23,19 @@ pub async fn serve(app: Router) -> String {
     format!("http://{address}")
 }
 
+struct WrittenMessage {
+    channel_id: u64,
+    payload: Value,
+}
+
 struct Guild {
     id: u64,
     owner_id: u64,
     roles: Vec<Value>,
     members: HashMap<u64, Value>,
     channels: HashMap<u64, Value>,
-    written_messages: Vec<Value>,
+    dm_channels: HashMap<u64, ChannelId>,
+    written_messages: Vec<WrittenMessage>,
 }
 
 type SharedGuild = Arc<Mutex<Guild>>;
@@ -52,6 +58,7 @@ impl FakeDiscord {
             roles: vec![role(guild_id, Permissions::empty())],
             members: HashMap::from([(owner_id, member(owner_id, &[]))]),
             channels: HashMap::new(),
+            dm_channels: HashMap::new(),
             written_messages: Vec::new(),
         }));
 
@@ -66,6 +73,7 @@ impl FakeDiscord {
                 "/api/v10/channels/{channel}/messages/{message}",
                 patch(edit_message),
             )
+            .route("/api/v10/users/@me/channels", post(open_dm_channel))
             .with_state(guild.clone());
         let url = serve(app).await;
 
@@ -84,7 +92,21 @@ impl FakeDiscord {
     }
 
     pub fn written_messages(&self) -> Vec<Value> {
-        self.guild.lock().unwrap().written_messages.clone()
+        self.written_messages_where(|_| true)
+    }
+
+    pub fn written_messages_in(&self, channel_id: ChannelId) -> Vec<Value> {
+        self.written_messages_where(|message| message.channel_id == channel_id.get())
+    }
+
+    fn written_messages_where(&self, wanted: impl Fn(&WrittenMessage) -> bool) -> Vec<Value> {
+        let guild = self.guild.lock().unwrap();
+        guild
+            .written_messages
+            .iter()
+            .filter(|message| wanted(message))
+            .map(|message| message.payload.clone())
+            .collect()
     }
 
     pub fn add_role(&self, permissions: Permissions) -> u64 {
@@ -144,6 +166,10 @@ impl FakeDiscord {
         ChannelId::new(id)
     }
 
+    pub fn dm_channel_with(&self, user_id: u64) -> ChannelId {
+        self.guild.lock().unwrap().dm_channel_with(user_id)
+    }
+
     pub fn move_channel(&self, channel_id: ChannelId, category: ChannelId) {
         let mut guild = self.guild.lock().unwrap();
         let channel = guild.channels.get_mut(&channel_id.get()).expect("channel");
@@ -157,6 +183,49 @@ impl FakeDiscord {
             .channels
             .remove(&channel_id.get());
     }
+}
+
+impl Guild {
+    fn dm_channel_with(&mut self, user_id: u64) -> ChannelId {
+        if let Some(channel_id) = self.dm_channels.get(&user_id) {
+            return *channel_id;
+        }
+        let id = unique_id();
+        self.channels.insert(
+            id,
+            json!({
+                "id": id.to_string(),
+                "type": 1,
+                "last_message_id": null,
+                "recipients": [user(user_id)],
+            }),
+        );
+        self.dm_channels.insert(user_id, ChannelId::new(id));
+        ChannelId::new(id)
+    }
+}
+
+pub fn user(id: u64) -> Value {
+    json!({ "id": id.to_string(), "username": format!("user-{id}"), "discriminator": "0" })
+}
+
+pub fn message(id: u64, channel_id: u64, author: Value, content: &str) -> Value {
+    json!({
+        "id": id.to_string(),
+        "channel_id": channel_id.to_string(),
+        "author": author,
+        "content": content,
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "embeds": [],
+        "pinned": false,
+        "type": 0,
+    })
 }
 
 fn role(id: u64, permissions: Permissions) -> Value {
@@ -175,7 +244,7 @@ fn role(id: u64, permissions: Permissions) -> Value {
 
 fn member(id: u64, roles: &[u64]) -> Value {
     json!({
-        "user": { "id": id.to_string(), "username": format!("user-{id}"), "discriminator": "0" },
+        "user": user(id),
         "roles": roles.iter().map(u64::to_string).collect::<Vec<_>>(),
         "joined_at": "2026-01-01T00:00:00+00:00",
         "deaf": false,
@@ -213,7 +282,11 @@ async fn get_roles(State(guild): State<SharedGuild>) -> Json<Value> {
 
 async fn get_channels(State(guild): State<SharedGuild>) -> Json<Value> {
     let guild = guild.lock().unwrap();
-    Json(json!(guild.channels.values().collect::<Vec<_>>()))
+    let guild_channels = guild
+        .channels
+        .values()
+        .filter(|c| c["guild_id"].is_string());
+    Json(json!(guild_channels.collect::<Vec<_>>()))
 }
 
 async fn get_member(
@@ -230,11 +303,24 @@ async fn get_channel(
     found_or(guild.lock().unwrap().channels.get(&channel_id), 10003)
 }
 
+async fn open_dm_channel(
+    State(guild): State<SharedGuild>,
+    Json(request): Json<Value>,
+) -> Json<Value> {
+    let user_id = request["recipient_id"]
+        .as_str()
+        .and_then(|id| id.parse().ok())
+        .expect("recipient_id");
+    let mut guild = guild.lock().unwrap();
+    let channel_id = guild.dm_channel_with(user_id);
+    Json(guild.channels[&channel_id.get()].clone())
+}
+
 async fn create_message(
     State(guild): State<SharedGuild>,
     Path(channel_id): Path<u64>,
     Json(written): Json<Value>,
-) -> Json<Value> {
+) -> (StatusCode, Json<Value>) {
     write_message(&guild, channel_id, unique_id(), written)
 }
 
@@ -242,7 +328,7 @@ async fn edit_message(
     State(guild): State<SharedGuild>,
     Path((channel_id, message_id)): Path<(u64, u64)>,
     Json(written): Json<Value>,
-) -> Json<Value> {
+) -> (StatusCode, Json<Value>) {
     write_message(&guild, channel_id, message_id, written)
 }
 
@@ -250,26 +336,19 @@ fn write_message(
     guild: &SharedGuild,
     channel_id: u64,
     message_id: u64,
-    written: Value,
-) -> Json<Value> {
-    let message = json!({
-        "id": message_id.to_string(),
-        "channel_id": channel_id.to_string(),
-        "author": { "id": "1", "username": "bot", "discriminator": "0" },
-        "content": written["content"],
-        "timestamp": "2026-01-01T00:00:00+00:00",
-        "edited_timestamp": null,
-        "tts": false,
-        "mention_everyone": false,
-        "mentions": [],
-        "mention_roles": [],
-        "attachments": [],
-        "embeds": [],
-        "pinned": false,
-        "type": 0,
+    payload: Value,
+) -> (StatusCode, Json<Value>) {
+    let mut guild = guild.lock().unwrap();
+    if !guild.channels.contains_key(&channel_id) {
+        return found_or(None, 10003);
+    }
+    let content = payload["content"].as_str().unwrap_or_default();
+    let message = message(message_id, channel_id, user(1), content);
+    guild.written_messages.push(WrittenMessage {
+        channel_id,
+        payload,
     });
-    guild.lock().unwrap().written_messages.push(written);
-    Json(message)
+    (StatusCode::OK, Json(message))
 }
 
 fn found_or(value: Option<&Value>, error_code: u32) -> (StatusCode, Json<Value>) {

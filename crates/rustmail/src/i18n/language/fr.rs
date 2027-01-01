@@ -143,6 +143,12 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Une erreur s'est produite lors de l'envoi du message"),
     );
     dict.messages.insert(
+        "message.not_delivered".to_string(),
+        DictionaryMessage::new(
+            "Votre message n'est pas parvenu à l'équipe. Vous pouvez le renvoyer.",
+        ),
+    );
+    dict.messages.insert(
         "message.too_long".to_string(),
         DictionaryMessage::new("Message trop long")
             .with_description("Les messages Discord ne peuvent pas dépasser 2000 caractères"),
@@ -366,18 +372,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "permission.insufficient_permissions".to_string(),
         DictionaryMessage::new("Permissions insuffisantes")
             .with_description("Vous n'avez pas les permissions nécessaires pour cette action"),
-    );
-    dict.messages.insert(
-        "server.wrong_guild_single".to_string(),
-        DictionaryMessage::new("Serveur incorrect")
-            .with_description("Vous devez être dans le serveur principal pour ouvrir un ticket")
-            .with_help("Rejoignez le serveur principal pour pouvoir contacter le support"),
-    );
-    dict.messages.insert(
-        "server.wrong_guild_dual".to_string(),
-        DictionaryMessage::new("Serveur incorrect")
-            .with_description("Vous devez être dans le serveur communautaire pour ouvrir un ticket")
-            .with_help("Rejoignez le serveur communautaire pour pouvoir contacter le support"),
     );
     dict.messages.insert(
         "server.not_in_community".to_string(),

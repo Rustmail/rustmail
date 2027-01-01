@@ -2682,6 +2682,7 @@ dependencies = [
  "strum",
  "subtle",
  "tokio",
+ "tokio-tungstenite",
  "toml",
  "tower-http 0.7.1",
  "urlencoding",

@@ -2,7 +2,6 @@ use crate::prelude::commands::*;
 use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
-use crate::prelude::i18n::*;
 use crate::prelude::modules::*;
 use crate::prelude::utils::*;
 use serenity::all::{GuildId, MessageId, UserId};
@@ -53,38 +52,6 @@ async fn manage_incoming_message(
         .as_ref()
         .ok_or_else(database_connection_failed)?;
 
-    let error_handler = config
-        .error_handler
-        .as_ref()
-        .ok_or_else(database_connection_failed)?;
-
-    if let Some(guild_id) = msg.guild_id {
-        let community_guild_id = config.bot.get_community_guild_id();
-        if guild_id.get() != community_guild_id {
-            let error_key = if config.bot.is_dual_mode() {
-                "server.wrong_guild_dual"
-            } else {
-                "server.wrong_guild_single"
-            };
-
-            let error_msg = get_translated_message(
-                config,
-                error_key,
-                None,
-                Some(msg.author.id),
-                Some(guild_id.get()),
-                None,
-            )
-            .await;
-
-            let error = validation_failed(&error_msg);
-            let _ = error_handler
-                .reply_to_msg_with_error(ctx, msg, &error)
-                .await;
-            return Err(error);
-        }
-    }
-
     let user_key = msg.author.id.get();
     let user_mutex = get_thread_lock(config, user_key);
     let guard = user_mutex.lock().await;
@@ -117,13 +84,7 @@ async fn manage_incoming_message(
                 }
             }
 
-            if let Err(e) = send_to_thread(ctx, channel_id, msg, config, false).await {
-                let error = validation_failed(&format!("Failed to forward message: {}", e));
-                let _ = error_handler
-                    .reply_to_msg_with_error(ctx, msg, &error)
-                    .await;
-                return Err(error);
-            }
+            send_to_thread(ctx, channel_id, msg, config, false).await?;
 
             if let Ok(thread) = fetch_thread(pool, &channel_id_str).await
                 && let Ok(existed) = delete_scheduled_closure(&thread.id, pool).await
@@ -154,6 +115,16 @@ async fn manage_incoming_message(
     Ok(())
 }
 
+async fn tell_user_message_not_delivered(ctx: &Context, config: &Config, user_id: UserId) {
+    let notice = MessageBuilder::system_message(ctx, config)
+        .translated_content("message.not_delivered", None, Some(user_id), None)
+        .await
+        .to_user(user_id);
+    if let Err(error) = notice.send(false).await {
+        eprintln!("Failed to tell a user that their DM was not delivered: {error}");
+    }
+}
+
 #[async_trait]
 impl EventHandler for GuildMessagesHandler {
     async fn message(&self, ctx: Context, msg: Message) {
@@ -174,13 +145,8 @@ impl EventHandler for GuildMessagesHandler {
             }
 
             if let Err(error) = manage_incoming_message(&ctx, &msg, &self.config).await {
-                if let Some(error_handler) = &self.config.error_handler {
-                    let _ = error_handler
-                        .reply_to_msg_with_error(&ctx, &msg, &error)
-                        .await;
-                } else {
-                    eprintln!("DM handling error: {}", error);
-                }
+                eprintln!("Failed to forward a DM to its ticket: {error}");
+                tell_user_message_not_delivered(&ctx, &self.config, msg.author.id).await;
             }
             return;
         }
@@ -437,5 +403,123 @@ impl EventHandler for GuildMessagesHandler {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::prelude::i18n::*;
+    use crate::test_support::*;
+
+    struct Bot {
+        discord: FakeDiscord,
+        db: TestDb,
+        config: Config,
+    }
+
+    impl Bot {
+        async fn start() -> Self {
+            let discord = FakeDiscord::start().await;
+            let db = test_db().await;
+            let mut config = single_guild_config(discord.guild_id);
+            config.db_pool = Some(db.pool.clone());
+            config.thread.embedded_message = true;
+            config.thread.block_quote = false;
+            Self {
+                discord,
+                db,
+                config,
+            }
+        }
+
+        async fn open_ticket_with(&self, user_id: u64) -> ChannelId {
+            let channel_id = self.discord.add_ticket_channel(None);
+            let channel = channel_id
+                .to_channel(&self.discord.http)
+                .await
+                .expect("ticket channel")
+                .guild()
+                .expect("guild channel");
+            create_thread_for_user(&channel, user_id as i64, "user", false, &self.db.pool)
+                .await
+                .expect("open ticket");
+            channel_id
+        }
+
+        async fn receive_dm(&self, user_id: u64, content: &str) {
+            let dm_channel = self.discord.dm_channel_with(user_id).get();
+            let dm = message(unique_id(), dm_channel, user(user_id), content);
+            let dm = serde_json::from_value(dm).expect("direct message");
+            let handler = GuildMessagesHandler::new(
+                &self.config,
+                Arc::new(CommandRegistry::with_disabled(&[])),
+                Arc::default(),
+            );
+            let ctx = event_context(self.discord.http.clone()).await;
+            handler.message(ctx, dm).await;
+        }
+
+        fn texts_in(&self, channel_id: ChannelId) -> Vec<String> {
+            self.discord
+                .written_messages_in(channel_id)
+                .iter()
+                .map(|message| {
+                    let text = &message["embeds"][0]["description"];
+                    text.as_str().expect("embed description").to_string()
+                })
+                .collect()
+        }
+
+        fn texts_sent_to(&self, user_id: u64) -> Vec<String> {
+            self.texts_in(self.discord.dm_channel_with(user_id))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.discord.delete_channel(ticket);
+
+        bot.receive_dm(user_id, "hello").await;
+
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            ["Your message did not reach the team. You can send it again."]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn an_undelivered_message_is_told_in_the_language_of_the_server() {
+        let mut bot = Bot::start().await;
+        let french = ErrorHandler::with_languages(Language::French, Language::English);
+        bot.config.error_handler = Some(Arc::new(french));
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.discord.delete_channel(ticket);
+
+        bot.receive_dm(user_id, "bonjour").await;
+
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            ["Votre message n'est pas parvenu à l'équipe. Vous pouvez le renvoyer."]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_delivered_message_reaches_the_ticket_and_the_user_is_told_nothing() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+
+        bot.receive_dm(user_id, "hello").await;
+
+        assert_eq!(bot.texts_in(ticket), ["hello"]);
+        assert!(bot.texts_sent_to(user_id).is_empty());
+        bot.db.cleanup().await;
     }
 }

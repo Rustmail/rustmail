@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{Config, ServerMode, load_config};
+use crate::config::Config;
 use crate::prelude::api::*;
 use crate::prelude::types::*;
 use rustmail_types::api::panel_permissions::PanelPermission;
@@ -22,13 +22,7 @@ impl Panel {
     pub async fn start_on(discord: FakeDiscord, configure: impl FnOnce(&mut Config)) -> Self {
         let db = test_db().await;
 
-        let example_config = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config.example.toml");
-        let mut config = load_config(example_config).expect("example config");
-        config.bot.mode = ServerMode::Single {
-            guild_id: discord.guild_id,
-        };
-        config.bot.panel_super_admin_users = Vec::new();
-        config.bot.panel_super_admin_roles = Vec::new();
+        let mut config = single_guild_config(discord.guild_id);
         configure(&mut config);
 
         let (command_tx, _) = tokio::sync::mpsc::channel(1);
