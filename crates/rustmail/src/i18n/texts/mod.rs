@@ -13,6 +13,8 @@ mod tests;
 #[cfg(test)]
 mod writing_rules;
 
+pub use markup::bold_sentence;
+
 #[derive(Debug, Clone)]
 pub enum Text {
     TicketWillClose {

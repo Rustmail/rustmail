@@ -9,4 +9,5 @@ pub mod utils;
 
 pub use language::*;
 pub use languages::*;
+pub use texts::*;
 pub use utils::*;
