@@ -27,6 +27,10 @@ pub fn registry<'a>() -> Vec<Arc<dyn Feature<'a>>> {
     vec![Arc::new(PollFeature)]
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "its callers move to Notices by #657"
+)]
 pub fn make_buttons(pairs: &[(&str, &str, ButtonStyle, bool)]) -> Vec<CreateActionRow> {
     let mut row = CreateActionRow::Buttons(vec![]);
     let mut buttons: Vec<CreateButton> = Vec::new();

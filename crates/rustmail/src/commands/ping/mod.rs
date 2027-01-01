@@ -21,6 +21,10 @@ impl Command for PingCommand {
         get_translated_message(config, "help.ping", None, None, None, None).await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "command descriptions become Texts in #656"
+    )]
     async fn slash_definitions(&self, config: &Config) -> Vec<CreateCommand> {
         let description = get_translated_message(
             config,

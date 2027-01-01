@@ -257,6 +257,10 @@ impl<'a> MessageBuilder<'a> {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "conversation messages and the owner's texts are not Notices"
+    )]
     async fn build_embed(&self) -> CreateEmbed {
         let mut embed = CreateEmbed::new()
             .color(Colour::new(self.get_message_color().await))
@@ -489,6 +493,10 @@ impl<'a> MessageBuilder<'a> {
         Ok(message)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "conversation messages and the owner's texts are not Notices"
+    )]
     pub async fn build_create_message(&self) -> CreateMessage {
         let mut message = CreateMessage::new();
         let mut text = String::new();
@@ -524,6 +532,10 @@ impl<'a> MessageBuilder<'a> {
         message
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "conversation messages and the owner's texts are not Notices"
+    )]
     pub async fn build_edit_message(&self) -> EditMessage {
         let mut message = EditMessage::new();
 
@@ -544,6 +556,10 @@ impl<'a> MessageBuilder<'a> {
         message
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "conversation messages and the owner's texts are not Notices"
+    )]
     pub async fn build_interaction_message(&self) -> CreateInteractionResponseMessage {
         let mut message = CreateInteractionResponseMessage::new();
 
@@ -566,6 +582,10 @@ impl<'a> MessageBuilder<'a> {
         message
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "conversation messages and the owner's texts are not Notices"
+    )]
     pub async fn build_interaction_message_followup(&self) -> CreateInteractionResponseFollowup {
         let mut message = CreateInteractionResponseFollowup::new();
 

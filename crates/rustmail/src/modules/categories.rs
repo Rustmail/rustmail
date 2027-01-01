@@ -20,6 +20,7 @@ use tokio::time::{Duration, sleep};
 pub const CATEGORY_BUTTON_MAX_PER_ROW: usize = 5;
 pub const CATEGORY_BUTTON_MAX_ROWS: usize = 5;
 
+#[expect(clippy::disallowed_methods, reason = "becomes a Notice in #653")]
 fn build_category_components(
     categories: &[TicketCategory],
     default_label: &str,
@@ -338,6 +339,7 @@ pub async fn handle_category_component_interaction(
     Ok(true)
 }
 
+#[expect(clippy::disallowed_methods, reason = "pings roles without any text")]
 async fn mention_category_roles(
     ctx: &Context,
     pool: &SqlitePool,

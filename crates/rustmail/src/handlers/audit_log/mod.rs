@@ -80,6 +80,10 @@ pub trait AuditLogFormatter: Send + Sync {
 
     async fn format_changes(&self, alc: &AuditLogContext<'_>) -> Vec<EmbedField>;
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the event feed moves to Texts in #656"
+    )]
     async fn build_embed(&self, alc: &AuditLogContext<'_>) -> CreateEmbed {
         let title = format!("{} {}", self.emoji(), self.title(alc).await);
         let description = self.description(alc).await;

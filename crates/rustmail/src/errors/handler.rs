@@ -159,6 +159,10 @@ impl ErrorHandler {
             .await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "errors become Notices from #651 on"
+    )]
     async fn create_error_embed(&self, formatted_error: &FormattedError) -> CreateEmbed {
         let color = match formatted_error.severity {
             ErrorSeverity::High => Colour::RED,

@@ -18,6 +18,10 @@ impl Command for TakeCommand {
         get_translated_message(config, "help.take", None, None, None, None).await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "command descriptions become Texts in #656"
+    )]
     async fn slash_definitions(&self, config: &Config) -> Vec<CreateCommand> {
         let description = get_translated_message(
             config,

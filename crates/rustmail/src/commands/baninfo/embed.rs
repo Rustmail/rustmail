@@ -4,6 +4,7 @@ use crate::prelude::i18n::*;
 use serenity::all::{Colour, Context, CreateEmbed, GuildId, RoleId};
 use std::collections::HashMap;
 
+#[expect(clippy::disallowed_methods, reason = "becomes a Notice in #654")]
 pub async fn build_baninfo_embed(ctx: &Context, config: &Config, user: &BannedUser) -> CreateEmbed {
     let dash = "—".to_string();
 

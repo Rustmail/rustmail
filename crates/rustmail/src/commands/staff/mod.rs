@@ -105,6 +105,10 @@ impl Command for RemoveStaffCommand {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "command descriptions become Texts in #656"
+)]
 async fn target_command(
     config: &Config,
     name: &str,

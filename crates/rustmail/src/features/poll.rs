@@ -35,6 +35,10 @@ impl<'a> Feature<'a> for PollFeature {
             .await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the poll feature is removed in #657"
+    )]
     async fn handle_interaction(
         &self,
         ctx: &Context,
