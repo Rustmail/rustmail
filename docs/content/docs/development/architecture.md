@@ -284,8 +284,6 @@ Internal i18n system in `crates/rustmail/src/i18n/`, with the message lookup in 
 pub enum Language {
     English,
     French,
-    Spanish,
-    // ...
 }
 
 impl ErrorDictionary {
@@ -407,7 +405,7 @@ GitHub Actions workflows:
 
 1. Create `crates/rustmail/src/commands/<name>/` with `mod.rs` (a struct implementing `Command`) and `args.rs` (the `Args` type, `parse_text`/`parse_slash` and their tests). See `commands/close/`.
 2. Register it with `registry.register(...)` in `register_all` (`commands/mod.rs`) and re-export it from `commands/mod.rs`.
-3. Add the i18n keys to `en.rs` and `fr.rs` in `i18n/language/`, and document the command in `docs/guides/commands.md`. The other languages use the configured `fallback_language` (English by default).
+3. Add the i18n keys to `en.rs` and `fr.rs` in `i18n/language/`, and document the command in `docs/guides/commands.md`.
 
 ### Adding API Endpoints
 
@@ -417,6 +415,4 @@ GitHub Actions workflows:
 
 ### Adding Translations
 
-1. Add language to `Language` enum (`i18n/languages.rs`)
-2. Implement translations in `i18n/language/` and load them in `ErrorDictionary::load_default_messages` and `DictionaryManager`
-3. Add to `supported_languages` config
+See [Translations](./contributing.md#translations) in the contributing guide.
