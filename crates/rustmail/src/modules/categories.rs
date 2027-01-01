@@ -201,6 +201,9 @@ pub async fn finalize_with_category(
         None => return Ok(()),
     };
 
+    let user_mutex = get_thread_lock(config, user_id as u64);
+    let _guard = user_mutex.lock().await;
+
     let delivery = open_ticket_with_waiting_messages(ctx, config, pool, user_id, category_id).await;
     let cleared = delete_pending_selection(user_id, pool).await;
     if delivery.is_err() {

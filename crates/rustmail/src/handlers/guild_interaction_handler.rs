@@ -269,4 +269,21 @@ mod tests {
         assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, WELCOME]);
         bot.db.cleanup().await;
     }
+
+    #[tokio::test]
+    async fn a_user_who_clicks_twice_is_told_only_once_that_their_ticket_could_not_be_opened() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.discord.delete_channel(billing);
+
+        bot.receive_dm(user_id, "hello").await;
+        tokio::join!(
+            bot.receive_click(user_id, "Billing"),
+            bot.receive_click(user_id, "Billing")
+        );
+
+        assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
 }
