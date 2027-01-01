@@ -39,6 +39,7 @@ struct Guild {
     new_channels_are_read_only: bool,
     written_messages: Vec<WrittenMessage>,
     received_messages: HashMap<u64, Value>,
+    received_messages_are_unreadable: bool,
 }
 
 type SharedGuild = Arc<Mutex<Guild>>;
@@ -66,6 +67,7 @@ impl FakeDiscord {
             new_channels_are_read_only: false,
             written_messages: Vec::new(),
             received_messages: HashMap::new(),
+            received_messages_are_unreadable: false,
         }));
 
         let app = Router::new()
@@ -188,6 +190,14 @@ impl FakeDiscord {
         let dm = message(id, dm_channel, user(user_id), content);
         guild.received_messages.insert(id, dm.clone());
         dm
+    }
+
+    pub fn delete_received_messages(&self) {
+        self.guild.lock().unwrap().received_messages.clear();
+    }
+
+    pub fn make_received_messages_unreadable(&self) {
+        self.guild.lock().unwrap().received_messages_are_unreadable = true;
     }
 
     pub fn move_channel(&self, channel_id: ChannelId, category: ChannelId) {
@@ -382,6 +392,9 @@ async fn get_message(
     Path((_, message_id)): Path<(u64, u64)>,
 ) -> (StatusCode, Json<Value>) {
     let guild = guild.lock().unwrap();
+    if guild.received_messages_are_unreadable {
+        return refused(StatusCode::SERVICE_UNAVAILABLE, 0);
+    }
     found_or(guild.received_messages.get(&message_id), 10008)
 }
 

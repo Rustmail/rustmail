@@ -1,15 +1,18 @@
 use crate::modules::threads::create_or_get_thread_for_user;
 use crate::prelude::config::*;
 use crate::prelude::db::*;
+use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
 use chrono::Utc;
 use serenity::all::{
     ButtonStyle, ChannelId, ComponentInteraction, Context, CreateAllowedMentions,
-    CreateInteractionResponse, CreateInteractionResponseMessage, CreateMessage, Message,
+    CreateInteractionResponse, CreateInteractionResponseMessage, CreateMessage, Message, MessageId,
     ReactionType, RoleId, UserId,
 };
 use serenity::builder::{CreateActionRow, CreateButton};
+use serenity::http::HttpError;
+use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use tokio::time::{Duration, sleep};
@@ -192,12 +195,27 @@ pub async fn finalize_with_category(
     config: &Config,
     user_id: i64,
     category_id: Option<&str>,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+) -> ModmailResult<()> {
     let pool = match &config.db_pool {
         Some(p) => p,
         None => return Ok(()),
     };
 
+    let delivery = open_ticket_with_waiting_messages(ctx, config, pool, user_id, category_id).await;
+    let cleared = delete_pending_selection(user_id, pool).await;
+    if delivery.is_err() {
+        tell_user_message_not_delivered(ctx, config, UserId::new(user_id as u64)).await;
+    }
+    delivery.and(cleared.map(drop))
+}
+
+async fn open_ticket_with_waiting_messages(
+    ctx: &Context,
+    config: &Config,
+    pool: &SqlitePool,
+    user_id: i64,
+    category_id: Option<&str>,
+) -> ModmailResult<()> {
     let pending = match get_pending_selection(user_id, pool).await? {
         Some(p) => p,
         None => return Ok(()),
@@ -241,20 +259,47 @@ pub async fn finalize_with_category(
     }
 
     let dm_channel = ChannelId::new(pending.dm_channel_id.parse::<u64>().unwrap_or(0));
-    for mid in &pending.queued_msg_ids {
-        if let Ok(id_u64) = mid.parse::<u64>()
-            && let Ok(m) = dm_channel.message(&ctx.http, id_u64).await
-            && let Err(e) = send_to_thread(ctx, target_channel_id, &m, config, false).await
+    let mut delivery = Ok(());
+    for message_id in pending
+        .queued_msg_ids
+        .iter()
+        .flat_map(|id| id.parse::<u64>())
+    {
+        let message_id = MessageId::new(message_id);
+        if let Err(e) =
+            deliver_waiting_message(ctx, config, dm_channel, message_id, target_channel_id).await
         {
             eprintln!("Failed to forward queued DM message: {e:?}");
+            delivery = Err(e);
         }
     }
 
-    if !delete_pending_selection(user_id, pool).await? {
-        return Err("Failed to clear pending selection".into());
-    }
+    delivery
+}
 
+async fn deliver_waiting_message(
+    ctx: &Context,
+    config: &Config,
+    dm_channel: ChannelId,
+    message_id: MessageId,
+    ticket: ChannelId,
+) -> ModmailResult<()> {
+    let message = match dm_channel.message(&ctx.http, message_id).await {
+        Ok(message) => message,
+        Err(e) if is_unknown_message(&e) => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    send_to_thread(ctx, ticket, &message, config, false).await?;
     Ok(())
+}
+
+fn is_unknown_message(error: &serenity::Error) -> bool {
+    const UNKNOWN_MESSAGE: isize = 10008;
+    matches!(
+        error,
+        serenity::Error::Http(HttpError::UnsuccessfulRequest(response))
+            if response.error.code == UNKNOWN_MESSAGE
+    )
 }
 
 pub async fn handle_category_component_interaction(
@@ -292,7 +337,7 @@ pub async fn handle_category_component_interaction(
 
 async fn mention_category_roles(
     ctx: &Context,
-    pool: &sqlx::SqlitePool,
+    pool: &SqlitePool,
     channel_id: ChannelId,
     category_id: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
