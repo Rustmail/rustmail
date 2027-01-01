@@ -21,7 +21,7 @@ A message Staff send to the User from the Ticket.
 A Staff reply that hides its author from the User, but not from Staff.
 
 **Internal message**:
-A message in the Ticket's channel that the User never sees.
+A message Staff write in the Ticket's channel, which the User never sees.
 _Avoid_: note, comment
 
 **Transcript**:
@@ -92,6 +92,39 @@ _Avoid_: context (clashes with serenity's `Context`), request
 **Alias**:
 An extra text name for a Command (`!c` for `close`). Slash commands have no aliases.
 
+### Notices
+
+**Notice**:
+A message Rustmail writes itself to say what happened or what to do. The welcome and close texts are the server owner's own words, not Notices.
+_Avoid_: system message, notification, alert
+
+**Confirmation**:
+A Notice that says what was asked for is done.
+_Avoid_: success message
+
+**Information**:
+A Notice that reports something nobody here asked for, or that answers a question.
+
+**Warning**:
+A Notice about something that worked only partly, or that needs attention.
+_Avoid_: alert
+
+**Usage error**:
+A Notice that says a Command was typed wrong, or a value asked by an Action was filled in wrong, what was expected, and how to write it.
+_Avoid_: invalid input, syntax error
+
+**Refusal**:
+A Notice that says a request was understood but isn't possible, and why.
+_Avoid_: error on its own
+
+**Unexpected error**:
+A Notice that says Rustmail failed, without the cause.
+_Avoid_: internal error, unknown error
+
+**Reference code**:
+A short code made for an Unexpected error, which leads to its cause in the application logs.
+_Avoid_: error code, error id
+
 ### Actions
 
 **External system**:
@@ -158,6 +191,9 @@ _Avoid_: panel permission
 - A **Command** is available on one or both **Surfaces**; on text it answers to its name and its **Aliases**.
 - Each **Invocation** runs one **Command** from one **Surface**.
 - Most Commands act on the **Ticket** whose channel they're run in.
+- A **Notice** is of exactly one kind: **Confirmation**, **Information**, **Warning**, **Usage error**, **Refusal** or **Unexpected error**.
+- Each **Unexpected error** has its own **Reference code**. A **Warning** that reports the problem to Staff can repeat it.
+- A **Usage error**, a **Refusal** or an **Unexpected error** is meant only for the person who caused it.
 - An **Action** goes through one **Connection**. A **Connection** can serve many **Actions**.
 - An **Action** has one or more **Triggers**. One that Staff start by typing a command is still an **Action**, not a **Command**.
 - An **Action** needs a **Ticket**, unless it is defined to need only a **User**.
