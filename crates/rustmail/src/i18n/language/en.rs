@@ -333,18 +333,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
             .with_description("You don't have the required permissions for this action"),
     );
     dict.messages.insert(
-        "server.wrong_guild_single".to_string(),
-        DictionaryMessage::new("Wrong server")
-            .with_description("You must be in the main server to open a ticket")
-            .with_help("Join the main server to contact support"),
-    );
-    dict.messages.insert(
-        "server.wrong_guild_dual".to_string(),
-        DictionaryMessage::new("Wrong server")
-            .with_description("You must be in the community server to open a ticket")
-            .with_help("Join the community server to contact support"),
-    );
-    dict.messages.insert(
         "server.not_in_community".to_string(),
         DictionaryMessage::new("User not found in community server")
             .with_description("The user must be a member of the community server"),

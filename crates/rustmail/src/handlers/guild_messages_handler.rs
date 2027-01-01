@@ -2,7 +2,6 @@ use crate::prelude::commands::*;
 use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
-use crate::prelude::i18n::*;
 use crate::prelude::modules::*;
 use crate::prelude::utils::*;
 use serenity::all::{GuildId, MessageId, UserId};
@@ -57,33 +56,6 @@ async fn manage_incoming_message(
         .error_handler
         .as_ref()
         .ok_or_else(database_connection_failed)?;
-
-    if let Some(guild_id) = msg.guild_id {
-        let community_guild_id = config.bot.get_community_guild_id();
-        if guild_id.get() != community_guild_id {
-            let error_key = if config.bot.is_dual_mode() {
-                "server.wrong_guild_dual"
-            } else {
-                "server.wrong_guild_single"
-            };
-
-            let error_msg = get_translated_message(
-                config,
-                error_key,
-                None,
-                Some(msg.author.id),
-                Some(guild_id.get()),
-                None,
-            )
-            .await;
-
-            let error = validation_failed(&error_msg);
-            let _ = error_handler
-                .reply_to_msg_with_error(ctx, msg, &error)
-                .await;
-            return Err(error);
-        }
-    }
 
     let user_key = msg.author.id.get();
     let user_mutex = get_thread_lock(config, user_key);

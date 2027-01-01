@@ -368,18 +368,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Vous n'avez pas les permissions nécessaires pour cette action"),
     );
     dict.messages.insert(
-        "server.wrong_guild_single".to_string(),
-        DictionaryMessage::new("Serveur incorrect")
-            .with_description("Vous devez être dans le serveur principal pour ouvrir un ticket")
-            .with_help("Rejoignez le serveur principal pour pouvoir contacter le support"),
-    );
-    dict.messages.insert(
-        "server.wrong_guild_dual".to_string(),
-        DictionaryMessage::new("Serveur incorrect")
-            .with_description("Vous devez être dans le serveur communautaire pour ouvrir un ticket")
-            .with_help("Rejoignez le serveur communautaire pour pouvoir contacter le support"),
-    );
-    dict.messages.insert(
         "server.not_in_community".to_string(),
         DictionaryMessage::new("Utilisateur non trouvé dans le serveur communautaire")
             .with_description("L'utilisateur doit être membre du serveur communautaire"),
