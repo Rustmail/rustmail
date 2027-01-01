@@ -191,20 +191,36 @@ cargo test -- --nocapture
 
 ## Translations
 
+The bot is offered in a language only once every text exists in it: English and French today. There is no fallback
+language.
+
+### Adding a Text
+
+Messages of the bot are moving to Notices, whose texts are checked by the compiler
+([architecture](./architecture.md#internationalization)). For a message that is already a Notice:
+
+1. Add a variant to `Text` in `crates/rustmail/src/i18n/texts/mod.rs`, with the values it shows
+2. Write it in `english.rs` and `french.rs`, next to it
+
+Then follow the writing rules. A test finds typed-out commands, exclamation marks and the forbidden words listed in
+`writing_rules.rs`:
+
+- Say what happened first, then what to do
+- Use the words of `GLOSSARY.md`, "ticket" and not "thread", and "vous" in French
+- No exclamation mark, no "successfully"
+- Never type out a command such as `!close`: the prefix can be changed, so the command is a value of the text
+
+The other messages are still in `crates/rustmail/src/i18n/language/en.rs` and `fr.rs`. A test fails when a key exists in
+only one of them.
+
 ### Adding a New Language
 
-1. Add variant to `Language` enum in `crates/rustmail/src/i18n/languages.rs`
-2. Create translation module in `crates/rustmail/src/i18n/language/` and load it in `crates/rustmail/src/errors/dictionary.rs`
-3. Add JSON file for panel in `crates/rustmail_panel/src/i18n/<lang>/<lang>.json` and register it in `crates/rustmail_panel/src/main.rs`
-4. Test all strings render correctly
-
-### Updating Translations
-
-Only English and French are fully translated. The other languages fall back to the configured fallback language for missing messages.
-
-- Keep English and French in sync
-- Use English as the source
-- Maintain consistency in terminology
+1. Add a variant to the `Language` enum in `crates/rustmail/src/i18n/languages.rs`, and the names it answers to in `from_str`: a
+   name that is missing there starts the bot in English
+2. Write every text in `crates/rustmail/src/i18n/texts/<language>.rs`, and add the file to `writing_rules.rs`
+3. Write every key in `crates/rustmail/src/i18n/language/<code>.rs`, and load it in `crates/rustmail/src/errors/dictionary.rs`
+4. Offer it in the panel: `BOT_LANGUAGES` in `crates/rustmail_panel/src/utils/bot_language.rs`
+5. Translate the panel in `crates/rustmail_panel/src/i18n/<code>/<code>.json`, register it in `crates/rustmail_panel/src/main.rs` and in `LANGUAGES` in `components/language_switcher.rs`
 
 ---
 

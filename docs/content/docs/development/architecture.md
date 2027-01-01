@@ -56,6 +56,7 @@ crates/rustmail/src/
 ├── handlers/            # Discord event handlers
 ├── i18n/                # Internationalization
 ├── modules/             # Background tasks and ticket logic
+├── notices/             # The kinds of messages the bot writes, and their look
 ├── panel_commands/      # Requests from the API to the running bot
 ├── prelude/             # Common imports
 ├── setup/               # Setup wizard server
@@ -292,6 +293,16 @@ impl ErrorDictionary {
     }
 }
 ```
+
+The messages the bot writes itself are moving from this dictionary to **Notices**
+([#649](https://github.com/Rustmail/rustmail/issues/649)):
+
+- `i18n/texts/` holds the `Text` enum: one variant per text, with its values. Each language is a function that handles
+  every variant, so a missing translation does not compile. Counts, durations and dates are written there too.
+- `notices/` holds the `Notice` enum: confirmation, information, warning, usage error, refusal and unexpected error.
+  `Notice::to_message` is the one place that decides how each kind looks on Discord.
+- `clippy.toml` forbids passing text directly to Discord's messages, embeds, buttons, forms and commands. Code that has
+  not moved yet carries an `#[expect(clippy::disallowed_methods)]` that names the issue that will remove it.
 
 ### Panel (rustmail_panel)
 
