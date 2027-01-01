@@ -156,3 +156,30 @@ impl EventHandler for InteractionHandler {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::*;
+
+    const CATEGORY_PROMPT: &str = "Please choose a category for your ticket. If you don't choose within 5 minutes, your ticket will be created in the default inbox.";
+
+    #[tokio::test]
+    async fn a_picked_category_opens_a_ticket_with_every_waiting_message() {
+        let bot = Bot::start().await;
+        let billing = bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "hello").await;
+        bot.receive_dm(user_id, "is anyone there?").await;
+        bot.receive_click(user_id, "Billing").await;
+
+        let tickets = bot.discord.channels_in(billing);
+        assert_eq!(tickets.len(), 1);
+        assert!(
+            bot.texts_in(tickets[0])
+                .ends_with(&["hello".to_string(), "is anyone there?".to_string()])
+        );
+        assert_eq!(bot.texts_sent_to(user_id), [CATEGORY_PROMPT, WELCOME]);
+        bot.db.cleanup().await;
+    }
+}

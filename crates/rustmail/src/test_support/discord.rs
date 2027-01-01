@@ -1,6 +1,6 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch, post};
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use serenity::all::{ChannelId, Http, HttpBuilder, Permissions};
@@ -36,6 +36,7 @@ struct Guild {
     channels: HashMap<u64, Value>,
     dm_channels: HashMap<u64, ChannelId>,
     written_messages: Vec<WrittenMessage>,
+    received_messages: HashMap<u64, Value>,
 }
 
 type SharedGuild = Arc<Mutex<Guild>>;
@@ -60,18 +61,26 @@ impl FakeDiscord {
             channels: HashMap::new(),
             dm_channels: HashMap::new(),
             written_messages: Vec::new(),
+            received_messages: HashMap::new(),
         }));
 
         let app = Router::new()
             .route("/api/v10/guilds/{guild}", get(get_guild))
             .route("/api/v10/guilds/{guild}/roles", get(get_roles))
-            .route("/api/v10/guilds/{guild}/channels", get(get_channels))
+            .route(
+                "/api/v10/guilds/{guild}/channels",
+                get(get_channels).post(create_channel),
+            )
             .route("/api/v10/guilds/{guild}/members/{user}", get(get_member))
             .route("/api/v10/channels/{channel}", get(get_channel))
             .route("/api/v10/channels/{channel}/messages", post(create_message))
             .route(
                 "/api/v10/channels/{channel}/messages/{message}",
-                patch(edit_message),
+                get(get_message).patch(edit_message),
+            )
+            .route(
+                "/api/v10/interactions/{interaction}/{token}/callback",
+                post(answer_interaction),
             )
             .route("/api/v10/users/@me/channels", post(open_dm_channel))
             .with_state(guild.clone());
@@ -151,23 +160,30 @@ impl FakeDiscord {
     }
 
     pub fn add_ticket_channel(&self, category: Option<ChannelId>) -> ChannelId {
-        let id = unique_id();
-        let mut guild = self.guild.lock().unwrap();
-        let channel = json!({
-            "id": id.to_string(),
-            "type": 0,
-            "guild_id": guild.id.to_string(),
-            "name": format!("ticket-{id}"),
-            "position": 0,
-            "parent_id": category.map(|id| id.to_string()),
-            "permission_overwrites": [],
-        });
-        guild.channels.insert(id, channel);
-        ChannelId::new(id)
+        self.guild.lock().unwrap().add_ticket_channel(category)
+    }
+
+    pub fn channels_in(&self, discord_category: ChannelId) -> Vec<ChannelId> {
+        let guild = self.guild.lock().unwrap();
+        guild
+            .channels
+            .iter()
+            .filter(|(_, channel)| channel["parent_id"] == json!(discord_category.to_string()))
+            .map(|(id, _)| ChannelId::new(*id))
+            .collect()
     }
 
     pub fn dm_channel_with(&self, user_id: u64) -> ChannelId {
         self.guild.lock().unwrap().dm_channel_with(user_id)
+    }
+
+    pub fn write_dm_from(&self, user_id: u64, content: &str) -> Value {
+        let id = unique_id();
+        let mut guild = self.guild.lock().unwrap();
+        let dm_channel = guild.dm_channel_with(user_id).get();
+        let dm = message(id, dm_channel, user(user_id), content);
+        guild.received_messages.insert(id, dm.clone());
+        dm
     }
 
     pub fn move_channel(&self, channel_id: ChannelId, category: ChannelId) {
@@ -186,6 +202,21 @@ impl FakeDiscord {
 }
 
 impl Guild {
+    fn add_ticket_channel(&mut self, category: Option<ChannelId>) -> ChannelId {
+        let id = unique_id();
+        let channel = json!({
+            "id": id.to_string(),
+            "type": 0,
+            "guild_id": self.id.to_string(),
+            "name": format!("ticket-{id}"),
+            "position": 0,
+            "parent_id": category.map(|id| id.to_string()),
+            "permission_overwrites": [],
+        });
+        self.channels.insert(id, channel);
+        ChannelId::new(id)
+    }
+
     fn dm_channel_with(&mut self, user_id: u64) -> ChannelId {
         if let Some(channel_id) = self.dm_channels.get(&user_id) {
             return *channel_id;
@@ -289,6 +320,25 @@ async fn get_channels(State(guild): State<SharedGuild>) -> Json<Value> {
     Json(json!(guild_channels.collect::<Vec<_>>()))
 }
 
+async fn create_channel(
+    State(guild): State<SharedGuild>,
+    Json(request): Json<Value>,
+) -> (StatusCode, Json<Value>) {
+    let mut guild = guild.lock().unwrap();
+    let discord_category = request["parent_id"]
+        .as_str()
+        .and_then(|id| id.parse().ok())
+        .expect("parent_id");
+    if !guild.channels.contains_key(&discord_category) {
+        return refused(StatusCode::BAD_REQUEST, 50035);
+    }
+    let channel_id = guild.add_ticket_channel(Some(ChannelId::new(discord_category)));
+    (
+        StatusCode::CREATED,
+        Json(guild.channels[&channel_id.get()].clone()),
+    )
+}
+
 async fn get_member(
     State(guild): State<SharedGuild>,
     Path((_, user_id)): Path<(u64, u64)>,
@@ -314,6 +364,18 @@ async fn open_dm_channel(
     let mut guild = guild.lock().unwrap();
     let channel_id = guild.dm_channel_with(user_id);
     Json(guild.channels[&channel_id.get()].clone())
+}
+
+async fn get_message(
+    State(guild): State<SharedGuild>,
+    Path((_, message_id)): Path<(u64, u64)>,
+) -> (StatusCode, Json<Value>) {
+    let guild = guild.lock().unwrap();
+    found_or(guild.received_messages.get(&message_id), 10008)
+}
+
+async fn answer_interaction() -> StatusCode {
+    StatusCode::NO_CONTENT
 }
 
 async fn create_message(
@@ -354,9 +416,13 @@ fn write_message(
 fn found_or(value: Option<&Value>, error_code: u32) -> (StatusCode, Json<Value>) {
     match value {
         Some(value) => (StatusCode::OK, Json(value.clone())),
-        None => (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "code": error_code, "message": "Unknown" })),
-        ),
+        None => refused(StatusCode::NOT_FOUND, error_code),
     }
+}
+
+fn refused(status: StatusCode, error_code: u32) -> (StatusCode, Json<Value>) {
+    (
+        status,
+        Json(json!({ "code": error_code, "message": "Refused" })),
+    )
 }

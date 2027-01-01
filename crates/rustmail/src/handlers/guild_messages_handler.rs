@@ -412,70 +412,6 @@ mod tests {
     use crate::prelude::i18n::*;
     use crate::test_support::*;
 
-    struct Bot {
-        discord: FakeDiscord,
-        db: TestDb,
-        config: Config,
-    }
-
-    impl Bot {
-        async fn start() -> Self {
-            let discord = FakeDiscord::start().await;
-            let db = test_db().await;
-            let mut config = single_guild_config(discord.guild_id);
-            config.db_pool = Some(db.pool.clone());
-            config.thread.embedded_message = true;
-            config.thread.block_quote = false;
-            Self {
-                discord,
-                db,
-                config,
-            }
-        }
-
-        async fn open_ticket_with(&self, user_id: u64) -> ChannelId {
-            let channel_id = self.discord.add_ticket_channel(None);
-            let channel = channel_id
-                .to_channel(&self.discord.http)
-                .await
-                .expect("ticket channel")
-                .guild()
-                .expect("guild channel");
-            create_thread_for_user(&channel, user_id as i64, "user", false, &self.db.pool)
-                .await
-                .expect("open ticket");
-            channel_id
-        }
-
-        async fn receive_dm(&self, user_id: u64, content: &str) {
-            let dm_channel = self.discord.dm_channel_with(user_id).get();
-            let dm = message(unique_id(), dm_channel, user(user_id), content);
-            let dm = serde_json::from_value(dm).expect("direct message");
-            let handler = GuildMessagesHandler::new(
-                &self.config,
-                Arc::new(CommandRegistry::with_disabled(&[])),
-                Arc::default(),
-            );
-            let ctx = event_context(self.discord.http.clone()).await;
-            handler.message(ctx, dm).await;
-        }
-
-        fn texts_in(&self, channel_id: ChannelId) -> Vec<String> {
-            self.discord
-                .written_messages_in(channel_id)
-                .iter()
-                .map(|message| {
-                    let text = &message["embeds"][0]["description"];
-                    text.as_str().expect("embed description").to_string()
-                })
-                .collect()
-        }
-
-        fn texts_sent_to(&self, user_id: u64) -> Vec<String> {
-            self.texts_in(self.discord.dm_channel_with(user_id))
-        }
-    }
-
     #[tokio::test]
     async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {
         let bot = Bot::start().await;
@@ -485,10 +421,7 @@ mod tests {
 
         bot.receive_dm(user_id, "hello").await;
 
-        assert_eq!(
-            bot.texts_sent_to(user_id),
-            ["Your message did not reach the team. You can send it again."]
-        );
+        assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
         bot.db.cleanup().await;
     }
 
@@ -520,6 +453,20 @@ mod tests {
 
         assert_eq!(bot.texts_in(ticket), ["hello"]);
         assert!(bot.texts_sent_to(user_id).is_empty());
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_first_message_opens_a_ticket_and_the_user_only_gets_the_welcome_message() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "hello").await;
+
+        let tickets = bot.discord.channels_in(bot.inbox);
+        assert_eq!(tickets.len(), 1);
+        assert_eq!(bot.texts_in(tickets[0]).last().unwrap(), "hello");
+        assert_eq!(bot.texts_sent_to(user_id), [WELCOME]);
         bot.db.cleanup().await;
     }
 }
