@@ -1,6 +1,20 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use std::time::Duration;
+
+static DELAY: Argument = Argument::new("time_before_close", Text::DurationFormat, "2h");
+static SILENT: Argument = Argument::switch("silent", "--silent", Text::CloseSilently);
+static CANCEL: Argument = Argument::switch("cancel", "cancel", Text::CancelTheClosure);
+
+pub static CLOSE: Usage = Usage::new(
+    "close",
+    &[
+        OptionalInExample(&DELAY),
+        Optional(&SILENT),
+        Optional(&CANCEL),
+    ],
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CloseAction {
@@ -28,12 +42,11 @@ pub fn parse_close_text(args: &str) -> ModmailResult<CloseArgs> {
             || token.eq_ignore_ascii_case("--cancel")
         {
             cancel = true;
-        } else if duration.is_none()
-            && let Some(parsed) = parse_duration_spec(token)
-        {
-            duration = Some(parsed);
         } else {
-            return Err(invalid_arguments(token));
+            let parsed = parse_duration_spec(token).ok_or_else(|| not_a_duration(token))?;
+            if duration.replace(parsed).is_some() {
+                return Err(CLOSE.wrong(&DELAY, Text::OnlyOneDuration));
+            }
         }
     }
 
@@ -45,7 +58,7 @@ pub fn parse_close_text(args: &str) -> ModmailResult<CloseArgs> {
 
 pub fn parse_close_slash(options: &SlashOptions) -> ModmailResult<CloseArgs> {
     let duration = match options.string("time_before_close") {
-        Some(spec) => Some(parse_duration_spec(spec).ok_or_else(|| invalid_arguments(spec))?),
+        Some(spec) => Some(parse_duration_spec(spec).ok_or_else(|| not_a_duration(spec))?),
         None => None,
     };
 
@@ -63,8 +76,9 @@ fn action(cancel: bool, duration: Option<Duration>) -> CloseAction {
     }
 }
 
-fn invalid_arguments(arg: &str) -> ModmailError {
-    ModmailError::Command(CommandError::InvalidArguments(arg.to_string()))
+fn not_a_duration(typed: &str) -> ModmailError {
+    let typed = typed.to_string();
+    CLOSE.wrong(&DELAY, Text::NotADuration { typed })
 }
 
 pub fn parse_duration_spec(spec: &str) -> Option<Duration> {
@@ -103,6 +117,7 @@ pub fn parse_duration_spec(spec: &str) -> Option<Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::*;
 
     fn after(secs: u64) -> CloseAction {
         CloseAction::After(Duration::from_secs(secs))
@@ -138,8 +153,11 @@ mod tests {
 
     #[test]
     fn text_rejects_unknown_token_and_second_duration() {
-        assert!(parse_close_text("soon").is_err());
-        assert!(parse_close_text("1h 2h").is_err());
+        assert_eq!(told(parse_close_text("soon")), "`soon` is not a duration.");
+        assert_eq!(
+            told(parse_close_text("1h 2h")),
+            "Only one duration can be given."
+        );
     }
 
     #[test]

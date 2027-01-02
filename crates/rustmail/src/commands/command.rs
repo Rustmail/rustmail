@@ -3,6 +3,7 @@ use crate::prelude::config::*;
 use crate::prelude::errors::*;
 use serenity::all::CreateCommand;
 use std::future::Future;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surfaces {
@@ -19,10 +20,17 @@ impl Surfaces {
     pub fn text(self) -> bool {
         self != Surfaces::SlashOnly
     }
+
+    pub fn include(self, surface: &Surface) -> bool {
+        match surface {
+            Surface::Slash => self.slash(),
+            Surface::Text { .. } => self.text(),
+        }
+    }
 }
 
 pub trait Command: Send + Sync + 'static {
-    type Args: Send;
+    type Args: Send + 'static;
 
     fn name(&self) -> &'static str;
 
@@ -42,7 +50,7 @@ pub trait Command: Send + Sync + 'static {
         false
     }
 
-    fn doc(&self, config: &Config) -> impl Future<Output = String> + Send;
+    fn usages(&self) -> Vec<DescribedUsage>;
 
     fn slash_definitions(
         &self,
@@ -59,11 +67,11 @@ pub trait Command: Send + Sync + 'static {
     }
 
     fn parse_text(&self, _args: &str) -> ModmailResult<Self::Args> {
-        Err(invalid_command())
+        Err(unreadable_command())
     }
 
     fn parse_slash(&self, _options: &SlashOptions) -> ModmailResult<Self::Args> {
-        Err(invalid_command())
+        Err(unreadable_command())
     }
 
     fn run(
@@ -74,28 +82,21 @@ pub trait Command: Send + Sync + 'static {
     ) -> impl Future<Output = ModmailResult<()>> + Send;
 }
 
+pub type ReadyCommand =
+    Box<dyn for<'a> FnOnce(&'a Invocation, &'a Config) -> BoxFuture<'a, ModmailResult<()>> + Send>;
+
 pub trait DynCommand: Send + Sync {
     fn name(&self) -> &'static str;
     fn aliases(&self) -> &'static [&'static str];
     fn surfaces(&self) -> Surfaces;
     fn community(&self) -> bool;
     fn ephemeral(&self) -> bool;
-    fn doc<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, String>;
+    fn usages(&self) -> Vec<DescribedUsage>;
     fn slash_definitions<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, Vec<CreateCommand>>;
     fn community_definitions<'a>(&'a self, config: &'a Config)
     -> BoxFuture<'a, Vec<CreateCommand>>;
-    fn run_text<'a>(
-        &'a self,
-        args: &'a str,
-        invocation: &'a Invocation,
-        config: &'a Config,
-    ) -> BoxFuture<'a, ModmailResult<()>>;
-    fn run_slash<'a>(
-        &'a self,
-        options: &'a SlashOptions,
-        invocation: &'a Invocation,
-        config: &'a Config,
-    ) -> BoxFuture<'a, ModmailResult<()>>;
+    fn read_text(self: Arc<Self>, args: &str) -> ModmailResult<ReadyCommand>;
+    fn read_slash(self: Arc<Self>, options: &SlashOptions) -> ModmailResult<ReadyCommand>;
 }
 
 impl<C: Command> DynCommand for C {
@@ -119,8 +120,8 @@ impl<C: Command> DynCommand for C {
         Command::ephemeral(self)
     }
 
-    fn doc<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, String> {
-        Box::pin(Command::doc(self, config))
+    fn usages(&self) -> Vec<DescribedUsage> {
+        Command::usages(self)
     }
 
     fn slash_definitions<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, Vec<CreateCommand>> {
@@ -134,27 +135,19 @@ impl<C: Command> DynCommand for C {
         Box::pin(Command::community_definitions(self, config))
     }
 
-    fn run_text<'a>(
-        &'a self,
-        args: &'a str,
-        invocation: &'a Invocation,
-        config: &'a Config,
-    ) -> BoxFuture<'a, ModmailResult<()>> {
-        Box::pin(async move {
-            let args = self.parse_text(args)?;
-            self.run(args, invocation, config).await
-        })
+    fn read_text(self: Arc<Self>, args: &str) -> ModmailResult<ReadyCommand> {
+        let args = self.parse_text(args)?;
+        Ok(ready(self, args))
     }
 
-    fn run_slash<'a>(
-        &'a self,
-        options: &'a SlashOptions,
-        invocation: &'a Invocation,
-        config: &'a Config,
-    ) -> BoxFuture<'a, ModmailResult<()>> {
-        Box::pin(async move {
-            let args = self.parse_slash(options)?;
-            self.run(args, invocation, config).await
-        })
+    fn read_slash(self: Arc<Self>, options: &SlashOptions) -> ModmailResult<ReadyCommand> {
+        let args = self.parse_slash(options)?;
+        Ok(ready(self, args))
     }
+}
+
+fn ready<C: Command>(command: Arc<C>, args: C::Args) -> ReadyCommand {
+    Box::new(move |invocation, config| {
+        Box::pin(async move { command.run(args, invocation, config).await })
+    })
 }

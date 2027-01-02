@@ -20,6 +20,16 @@ pub fn code(value: &str) -> String {
     format!("`{}`", value.replace('`', "'"))
 }
 
+pub fn alternatives(choices: &[&str], or: &str) -> String {
+    let choices: Vec<String> = choices.iter().map(|choice| code(choice)).collect();
+    match choices.split_last() {
+        Some((last, others)) if !others.is_empty() => {
+            format!("{} {or} {last}", others.join(", "))
+        }
+        _ => choices.concat(),
+    }
+}
+
 pub fn numeric_date(date: &DateTime<Utc>) -> String {
     let timestamp = date.timestamp();
     format!("<t:{timestamp}:d> <t:{timestamp}:t>")

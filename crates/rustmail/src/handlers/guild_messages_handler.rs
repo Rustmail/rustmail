@@ -158,7 +158,11 @@ impl EventHandler for GuildMessagesHandler {
 
             if let Some(command) = self.registry.text(command_name) {
                 let invocation = Invocation::text(ctx.clone(), msg.clone());
-                if let Err(error) = command.run_text(args, &invocation, &self.config).await {
+                let result = match command.read_text(args) {
+                    Ok(run) => run(&invocation, &self.config).await,
+                    Err(error) => Err(error),
+                };
+                if let Err(error) = result {
                     invocation.reply_error(&self.config, &error).await;
                 }
             }

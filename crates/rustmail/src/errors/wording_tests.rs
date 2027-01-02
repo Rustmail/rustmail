@@ -45,7 +45,7 @@ fn on_text() -> Surface {
 }
 
 async fn embed(error: &ModmailError, surface: &Surface, language: Language) -> Value {
-    let notice = command_error_notice(error, surface, &config_in(language)).await;
+    let notice = command_error_notice(error, surface, &config_in(language));
     look_of(&notice, language)
 }
 
@@ -379,17 +379,11 @@ async fn refusals_about_categories() {
 }
 
 #[tokio::test]
-async fn a_command_typed_wrongly_keeps_its_explanation() {
+async fn a_reminder_time_skipped_by_a_clock_change_is_refused() {
     assert_says(
-        CommandError::MissingArguments,
-        "**✏️ Missing required arguments**",
-        "**✏️ Arguments requis manquants**",
-    )
-    .await;
-    assert_says(
-        CommandError::InvalidReminderFormat,
-        "**✏️ Incorrect format. Use : `!remind or !rem <HH:MM> [content]`**",
-        "**✏️ Format incorrect. Utilisation : `!remind ou !rem <HH:MM> [contenu du rappel]`**",
+        CommandError::TimeSkippedByClockChange,
+        "**🚫 This time does not exist today, because the clocks change.**\nChoose another time.",
+        "**🚫 Cette heure n'existe pas aujourd'hui, à cause du changement d'heure.**\nChoisissez une autre heure.",
     )
     .await;
 }
@@ -398,12 +392,14 @@ async fn a_command_typed_wrongly_keeps_its_explanation() {
 async fn the_cause_of_an_unexpected_error_never_reaches_discord() {
     const CAUSE: &str = "SqliteFailure: UNIQUE constraint failed";
     let cause = || CAUSE.to_string();
-    let unexpected: [ModmailError; 10] = [
+    let unexpected: [ModmailError; 12] = [
         DatabaseError::ConnectionFailed.into(),
         DatabaseError::QueryFailed(cause()).into(),
         DatabaseError::NotFound(cause()).into(),
         DiscordError::ApiError(cause()).into(),
         DiscordError::ShardManagerNotFound.into(),
+        CommandError::Unreadable.into(),
+        MessageError::NoDirectMessage.into(),
         MessageError::MessageNotFound(cause()).into(),
         MessageError::EditFailed(cause()).into(),
         MessageError::DmAccessFailed(cause()).into(),

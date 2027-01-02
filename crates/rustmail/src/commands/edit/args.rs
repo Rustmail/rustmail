@@ -1,5 +1,11 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
+
+static NUMBER: Argument = Argument::new("message_id", Text::StaffReplyNumber, "3");
+static CONTENT: Argument = Argument::in_words("message", Text::NewReplyContent, Text::ExampleReply);
+
+pub static EDIT: Usage = Usage::new("edit", &[Required(&NUMBER), Required(&CONTENT)]);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditArgs {
@@ -15,7 +21,7 @@ pub fn parse_edit_text(args: &str) -> ModmailResult<EditArgs> {
 pub fn parse_edit_slash(options: &SlashOptions) -> ModmailResult<EditArgs> {
     let number = options
         .integer("message_id")
-        .ok_or(ModmailError::Command(CommandError::MissingArguments))?;
+        .ok_or_else(|| EDIT.missing(&NUMBER))?;
     edit_args(
         Some(number),
         &number.to_string(),
@@ -24,25 +30,20 @@ pub fn parse_edit_slash(options: &SlashOptions) -> ModmailResult<EditArgs> {
 }
 
 fn edit_args(number: Option<i64>, raw_number: &str, content: &str) -> ModmailResult<EditArgs> {
-    if raw_number.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
-    let number = number.filter(|&number| number > 0).ok_or_else(|| {
-        ModmailError::Command(CommandError::InvalidArguments(raw_number.to_string()))
-    })?;
-    let content = content.trim();
-    if content.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
+    let typed = EDIT.given(raw_number, &NUMBER)?;
+    let number = number
+        .filter(|&number| number > 0)
+        .ok_or_else(|| EDIT.wrong(&NUMBER, Text::NotAValidNumber { typed }))?;
     Ok(EditArgs {
         number,
-        content: content.to_string(),
+        content: EDIT.given(content, &CONTENT)?,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::*;
 
     #[test]
     fn text_number_and_content() {
@@ -57,8 +58,15 @@ mod tests {
 
     #[test]
     fn text_rejects_missing_or_invalid_parts() {
-        for args in ["", "3", "3   ", "abc hello", "0 hello", "-1 hello"] {
-            assert!(parse_edit_text(args).is_err(), "{args:?}");
+        for (typed, problem) in [
+            ("", "The argument `message_id` is missing."),
+            ("3", "The argument `message` is missing."),
+            ("3   ", "The argument `message` is missing."),
+            ("abc hello", "`abc` is not a valid number."),
+            ("0 hello", "`0` is not a valid number."),
+            ("-1 hello", "`-1` is not a valid number."),
+        ] {
+            assert_eq!(told(parse_edit_text(typed)), problem);
         }
     }
 

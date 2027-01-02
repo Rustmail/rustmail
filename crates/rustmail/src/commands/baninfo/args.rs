@@ -1,5 +1,10 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
+
+static QUERY: Argument = Argument::new("query", Text::BannedUser, EXAMPLE_ID);
+
+pub static BANINFO: Usage = Usage::new("baninfo", &[Required(&QUERY)]);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BaninfoArgs {
@@ -15,12 +20,8 @@ pub fn parse_baninfo_slash(options: &SlashOptions) -> ModmailResult<BaninfoArgs>
 }
 
 fn query(raw: &str) -> ModmailResult<BaninfoArgs> {
-    let query = raw.trim();
-    if query.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
     Ok(BaninfoArgs {
-        query: query.to_string(),
+        query: BANINFO.given(raw, &QUERY)?,
     })
 }
 

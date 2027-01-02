@@ -175,7 +175,7 @@
       "error_handling": {
         "auto_delete": "Delete error messages",
         "ttl": "Delete errors after",
-        "auto_delete_help": "Only refusals of text commands, after the delay below"
+        "auto_delete_help": "Only refusals and usage errors of text commands, after the delay below"
       },
       "logs": {
         "title": "Logs",

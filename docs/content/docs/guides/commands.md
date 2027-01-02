@@ -22,7 +22,7 @@ Both types offer identical functionality. Slash commands provide better discover
 
 ### help
 
-Display available commands.
+List every command, or explain one of them: what it does, how to type it, an example and its arguments. A command typed wrongly is answered with the same usage and an example.
 
 | Slash             | Text              |
 |-------------------|-------------------|
@@ -394,7 +394,7 @@ Aliases: `!snippet`, `!s`
 
 **Parameters:**
 - `key` - Snippet name: letters, digits, `_` and `-`
-- `content` - Snippet text, up to 4000 bytes
+- `content` - Snippet text, up to 4000 characters
 
 ---
 

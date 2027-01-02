@@ -36,6 +36,7 @@ pub mod status;
 pub mod surface;
 pub mod take;
 pub mod ticket;
+pub mod usage;
 pub mod version;
 
 pub use add_reminder::*;
@@ -67,6 +68,7 @@ pub use status::*;
 pub use surface::*;
 pub use take::*;
 pub use ticket::*;
+pub use usage::*;
 pub use version::*;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -83,12 +85,11 @@ impl CommandCatalog {
         names
     }
 
-    pub async fn doc(&self, name: &str, config: &Config) -> Option<String> {
-        let command = self
-            .commands
+    pub fn find(&self, name: &str) -> Option<Arc<dyn DynCommand>> {
+        self.commands
             .get(name)
-            .or_else(|| self.text_names.get(name))?;
-        Some(command.doc(config).await)
+            .or_else(|| self.text_names.get(name))
+            .cloned()
     }
 }
 
@@ -237,37 +238,21 @@ pub fn register_all(registry: &mut CommandRegistry, services: &CommandServices) 
 }
 
 #[cfg(test)]
+mod usage_tests;
+
+#[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::test_support::*;
+    use std::sync::Arc;
 
     #[test]
     fn every_command_name_and_alias_is_unique() {
-        let (_tx, rx) = tokio::sync::watch::channel(false);
-        let services = CommandServices {
-            shutdown: Arc::new(rx),
-            pagination: PaginationStore::default(),
-            maintenance_mode: Arc::default(),
-        };
-        let mut registry = CommandRegistry::with_disabled(&[]);
-        register_all(&mut registry, &services);
-    }
-
-    fn registry_without(disabled: &[&str]) -> CommandRegistry {
-        let (_tx, rx) = tokio::sync::watch::channel(false);
-        let services = CommandServices {
-            shutdown: Arc::new(rx),
-            pagination: PaginationStore::default(),
-            maintenance_mode: Arc::default(),
-        };
-        let disabled: Vec<String> = disabled.iter().map(|name| name.to_string()).collect();
-        let mut registry = CommandRegistry::with_disabled(&disabled);
-        register_all(&mut registry, &services);
-        registry
+        every_command();
     }
 
     #[test]
     fn disabled_command_is_unreachable_on_every_surface() {
-        let registry = registry_without(&["new_thread"]);
+        let registry = registry_without(&["new_thread".to_string()], Arc::default());
 
         assert!(registry.slash("new_thread").is_none());
         assert!(registry.text("new_thread").is_none());
@@ -278,7 +263,8 @@ mod tests {
 
     #[test]
     fn disabled_names_matching_no_command_are_reported() {
-        let registry = registry_without(&["new_thread", "nope"]);
+        let disabled = ["new_thread".to_string(), "nope".to_string()];
+        let registry = registry_without(&disabled, Arc::default());
 
         assert_eq!(registry.unknown_disabled(), vec!["nope"]);
     }

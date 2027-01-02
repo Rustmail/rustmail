@@ -19,8 +19,8 @@ impl Command for AlertCommand {
         "alert"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.alert", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![ALERT.described(Text::AlertsYou)]
     }
 
     #[expect(

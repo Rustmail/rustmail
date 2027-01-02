@@ -164,6 +164,7 @@ commands/
 ├── mod.rs               # CommandRegistry and register_all
 ├── command.rs           # Command trait
 ├── invocation.rs        # Invocation: who ran a command, where, and how to reply
+├── usage.rs             # Usage and Argument: how a command is typed, for usage errors and help
 ├── slash_options.rs     # SlashOptions: owned slash options, subcommand path, context menu target
 ├── ticket.rs            # Shared helpers: the ticket of the invoking channel, its status
 ├── close/               # One folder per command: mod.rs (definition + run), args.rs (parsers + tests)
@@ -175,15 +176,18 @@ A command implements the `Command` trait once for both surfaces (slash and text)
 - `parse_text` turns what follows the command name into a typed `Args`, and `parse_slash` does the same from `SlashOptions`. Both are pure and unit-tested.
 - `run(args, &Invocation, &Config)` holds the behaviour. It answers with `invocation.reply(...)` or `invocation.reply_translated(...)`, and reports problems by returning an error.
 - `name`, `aliases`, `surfaces` (both, slash only, text only), `ephemeral`, `community`, `slash_definitions` and `community_definitions` describe it.
+- `usages` describes how the command is typed: one `Usage` per form (one per subcommand), each with its arguments, what each one expects and an example. It is for display only: reading what was typed stays the work of the parsers.
 - Subcommands are read by `SlashOptions::subcommand()`, e.g. `["roles", "add"]` for `/category roles add`.
 
-The dispatchers (`handlers/guild_interaction_handler.rs`, `handlers/guild_messages_handler.rs`) own everything around `run`: the staff check, maintenance mode, deferring slash commands (ephemerally outside the staff guild), and answering errors on either surface. Commands never defer.
+The dispatchers (`handlers/guild_interaction_handler.rs`, `handlers/guild_messages_handler.rs`) own everything around `run`: the staff check, maintenance mode, deferring slash commands (ephemerally outside the staff guild), and answering errors on either surface. Commands never defer. The arguments of a slash command are read before the defer, so a usage error is private even where the answer would be public.
+
+`/help`, `!help` and usage errors are all written from `usages`, for the surface in use and the configured prefix. The tests in `commands/usage_tests.rs` run every example through the real parser, and compare the slash usages with the options sent to Discord.
 
 Every command is registered in `register_all` (`commands/mod.rs`). What a command needs from the running bot (shutdown receiver, logs pagination store, maintenance flag) comes from `CommandServices` and is stored on the command struct. `CommandRegistry` panics at startup if two commands share a name or alias.
 
 Errors returned by a command, a button or a form become a Notice in `errors/notice.rs`. Its `match` covers every error, so a new one does not compile until it says what Discord shows:
 
-- A **usage error**, about how the command was typed, still shows its text from the old dictionary.
+- A **usage error** says what is wrong with what was typed, what was expected, and shows the usage and an example. Parsers return it with `USAGE.given(typed, &ARGUMENT)`, `USAGE.missing(&ARGUMENT)` or `USAGE.wrong(&ARGUMENT, headline)`.
 - A **refusal** gives a reason and what to do next.
 - An **unexpected error** only shows a short reference code. The same code is printed in the terminal next to the cause, which never reaches Discord. Keep the cause in the error, with `.map_err(failed_to("rename a ticket"))` for example.
 
@@ -420,9 +424,9 @@ GitHub Actions workflows:
 
 ### Adding Commands
 
-1. Create `crates/rustmail/src/commands/<name>/` with `mod.rs` (a struct implementing `Command`) and `args.rs` (the `Args` type, `parse_text`/`parse_slash` and their tests). See `commands/close/`.
+1. Create `crates/rustmail/src/commands/<name>/` with `mod.rs` (a struct implementing `Command`) and `args.rs` (the `Args` type, the `Usage` of each form, `parse_text`/`parse_slash` and their tests). See `commands/close/`.
 2. Register it with `registry.register(...)` in `register_all` (`commands/mod.rs`) and re-export it from `commands/mod.rs`.
-3. Add the i18n keys to `en.rs` and `fr.rs` in `i18n/language/`, and document the command in `docs/guides/commands.md`.
+3. Add the texts of its usages to `i18n/texts/`, its other keys to `en.rs` and `fr.rs` in `i18n/language/`, and document the command in `docs/guides/commands.md`.
 
 ### Adding API Endpoints
 

@@ -1,6 +1,29 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use serenity::all::Attachment;
+
+static MESSAGE: Argument = Argument::in_words("message", Text::ReplyContent, Text::ExampleReply);
+static SNIPPET: Argument = Argument::in_words("snippet", Text::SnippetKey, Text::ExampleKeyword);
+static ATTACHMENT: Argument = Argument::in_words("attachment", Text::ReplyFile, Text::ExampleFile);
+static ANONYMOUS: Argument = Argument::switch("anonymous", "anonymous", Text::HideYourName);
+static TYPED_REPLY: Argument =
+    Argument::in_words("message", Text::TypedReplyContent, Text::ExampleReply);
+
+pub static REPLY_ON_SLASH: Usage = Usage::new(
+    "reply",
+    &[
+        OptionalInExample(&MESSAGE),
+        Optional(&SNIPPET),
+        Optional(&ATTACHMENT),
+        Optional(&ANONYMOUS),
+    ],
+)
+.only_on(Surfaces::SlashOnly);
+pub static REPLY_ON_TEXT: Usage =
+    Usage::new("reply", &[Required(&TYPED_REPLY)]).only_on(Surfaces::TextOnly);
+pub static ANONREPLY: Usage =
+    Usage::new("anonreply", &[Required(&TYPED_REPLY)]).only_on(Surfaces::TextOnly);
 
 #[derive(Debug, Clone, Default)]
 pub struct ReplyArgs {
@@ -25,7 +48,7 @@ pub fn parse_reply_text(args: &str, anonymous: bool) -> ModmailResult<ReplyArgs>
 }
 
 pub fn parse_reply_slash(options: &SlashOptions) -> ModmailResult<ReplyArgs> {
-    Ok(ReplyArgs {
+    let args = ReplyArgs {
         content: options.string("message").map(str::to_string),
         snippet: options.string("snippet").map(str::to_string),
         attachments: options
@@ -34,12 +57,26 @@ pub fn parse_reply_slash(options: &SlashOptions) -> ModmailResult<ReplyArgs> {
             .into_iter()
             .collect(),
         anonymous: options.boolean("anonymous").unwrap_or(false),
-    })
+    };
+    if args.content.is_none() && args.snippet.is_none() && args.attachments.is_empty() {
+        return Err(REPLY_ON_SLASH.error(Text::NothingToSend, Text::MessageSnippetOrFile));
+    }
+    Ok(args)
+}
+
+pub fn nothing_typed_to_send(anonymous: bool) -> ModmailError {
+    let usage = if anonymous {
+        &ANONREPLY
+    } else {
+        &REPLY_ON_TEXT
+    };
+    usage.missing(&TYPED_REPLY)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::*;
 
     #[test]
     fn text_message() {
@@ -75,5 +112,13 @@ mod tests {
         assert_eq!(args.snippet.as_deref(), Some("faq"));
         assert!(args.anonymous);
         assert!(args.attachments.is_empty());
+    }
+    #[test]
+    fn slash_without_anything_to_send() {
+        let only_anonymous = SlashOptions::default().with("anonymous", OptionValue::Boolean(true));
+        assert_eq!(
+            told(parse_reply_slash(&only_anonymous)),
+            "There is nothing to send."
+        );
     }
 }

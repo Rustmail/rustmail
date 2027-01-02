@@ -1,7 +1,13 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
 use serenity::all::{RoleId, UserId};
+
+static TARGET: Argument = Argument::new("target", Text::MemberOrRole, EXAMPLE_ID);
+
+pub static ADDMOD: Usage = Usage::new("addmod", &[Required(&TARGET)]);
+pub static DELMOD: Usage = Usage::new("delmod", &[Required(&TARGET)]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StaffTarget {
@@ -10,10 +16,13 @@ pub enum StaffTarget {
     UserOrRole(u64),
 }
 
-pub fn parse_staff_target_text(args: &str) -> ModmailResult<StaffTarget> {
-    if args.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
+pub fn parse_staff_target_text(args: &str, usage: &'static Usage) -> ModmailResult<StaffTarget> {
+    let invalid_target = |typed: &str| {
+        let typed = typed.to_string();
+        usage.wrong(&TARGET, Text::NotAMemberOrRole { typed })
+    };
+    let typed = usage.given(args, &TARGET)?;
+    let args = typed.as_str();
     if let Some(role) = args
         .strip_prefix("<@&")
         .and_then(|mention| mention.strip_suffix('>'))
@@ -37,7 +46,10 @@ pub fn parse_staff_target_text(args: &str) -> ModmailResult<StaffTarget> {
         .ok_or_else(|| invalid_target(args))
 }
 
-pub fn parse_staff_target_slash(options: &SlashOptions) -> ModmailResult<StaffTarget> {
+pub fn parse_staff_target_slash(
+    options: &SlashOptions,
+    usage: &'static Usage,
+) -> ModmailResult<StaffTarget> {
     if let Some(user) = options.user("target") {
         return Ok(StaffTarget::User(user));
     }
@@ -46,12 +58,8 @@ pub fn parse_staff_target_slash(options: &SlashOptions) -> ModmailResult<StaffTa
     }
     match options.target() {
         Some(SlashTarget::User(user)) => Ok(StaffTarget::User(*user)),
-        _ => Err(ModmailError::Command(CommandError::MissingArguments)),
+        _ => Err(usage.missing(&TARGET)),
     }
-}
-
-fn invalid_target(arg: &str) -> ModmailError {
-    ModmailError::Command(CommandError::InvalidArguments(arg.to_string()))
 }
 
 #[cfg(test)]
@@ -61,15 +69,15 @@ mod tests {
     #[test]
     fn text_mentions() {
         assert_eq!(
-            parse_staff_target_text("<@42>").unwrap(),
+            parse_staff_target_text("<@42>", &ADDMOD).unwrap(),
             StaffTarget::User(UserId::new(42))
         );
         assert_eq!(
-            parse_staff_target_text("<@!42>").unwrap(),
+            parse_staff_target_text("<@!42>", &ADDMOD).unwrap(),
             StaffTarget::User(UserId::new(42))
         );
         assert_eq!(
-            parse_staff_target_text("<@&42>").unwrap(),
+            parse_staff_target_text("<@&42>", &ADDMOD).unwrap(),
             StaffTarget::Role(RoleId::new(42))
         );
     }
@@ -77,7 +85,7 @@ mod tests {
     #[test]
     fn text_bare_id_is_resolved_later() {
         assert_eq!(
-            parse_staff_target_text("42").unwrap(),
+            parse_staff_target_text("42", &ADDMOD).unwrap(),
             StaffTarget::UserOrRole(42)
         );
     }
@@ -85,7 +93,7 @@ mod tests {
     #[test]
     fn text_rejects_missing_and_invalid_targets() {
         for args in ["", "bob", "<@&x>", "<@x>", "0"] {
-            assert!(parse_staff_target_text(args).is_err(), "{args:?}");
+            assert!(parse_staff_target_text(args, &ADDMOD).is_err(), "{args:?}");
         }
     }
 
@@ -93,22 +101,22 @@ mod tests {
     fn slash_user_role_or_context_menu_target() {
         let user = SlashOptions::default().with("target", OptionValue::User(UserId::new(1)));
         assert_eq!(
-            parse_staff_target_slash(&user).unwrap(),
+            parse_staff_target_slash(&user, &ADDMOD).unwrap(),
             StaffTarget::User(UserId::new(1))
         );
 
         let role = SlashOptions::default().with("target", OptionValue::Role(RoleId::new(2)));
         assert_eq!(
-            parse_staff_target_slash(&role).unwrap(),
+            parse_staff_target_slash(&role, &ADDMOD).unwrap(),
             StaffTarget::Role(RoleId::new(2))
         );
 
         let menu = SlashOptions::default().with_target(SlashTarget::User(UserId::new(3)));
         assert_eq!(
-            parse_staff_target_slash(&menu).unwrap(),
+            parse_staff_target_slash(&menu, &ADDMOD).unwrap(),
             StaffTarget::User(UserId::new(3))
         );
 
-        assert!(parse_staff_target_slash(&SlashOptions::default()).is_err());
+        assert!(parse_staff_target_slash(&SlashOptions::default(), &ADDMOD).is_err());
     }
 }

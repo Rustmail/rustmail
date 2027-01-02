@@ -25,8 +25,8 @@ impl Command for DeleteCommand {
         true
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.delete", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![DELETE.described(Text::DeletesAStaffReply)]
     }
 
     #[expect(

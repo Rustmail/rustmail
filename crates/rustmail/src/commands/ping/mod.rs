@@ -8,6 +8,8 @@ use serenity::all::CreateCommand;
 use std::collections::HashMap;
 use tokio::time::Instant;
 
+static PING: Usage = Usage::new("ping", &[]);
+
 pub struct PingCommand;
 
 impl Command for PingCommand {
@@ -17,8 +19,8 @@ impl Command for PingCommand {
         "ping"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.ping", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![PING.described(Text::ShowsTheResponseTime)]
     }
 
     #[expect(

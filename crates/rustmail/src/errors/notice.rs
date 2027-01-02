@@ -4,46 +4,40 @@ use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
 use crate::prelude::notices::*;
 use rand::RngExt;
-use std::collections::HashMap;
 
 const REFERENCE_CODE_LENGTH: usize = 5;
 const REFERENCE_CODE_CHARACTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 enum Explanation {
-    Usage {
-        key: &'static str,
-        params: HashMap<String, String>,
-    },
-    Refusal {
-        headline: Text,
-        details: Text,
-    },
+    UsageError(UsageError),
+    Refusal { headline: Text, details: Text },
     Unexpected,
 }
 
-pub async fn command_error_notice(
-    error: &ModmailError,
-    surface: &Surface,
-    config: &Config,
-) -> Notice {
-    error_notice(error, surface, Text::CommandDidNotFinish, config).await
+pub fn command_error_notice(error: &ModmailError, surface: &Surface, config: &Config) -> Notice {
+    error_notice(error, surface, Text::CommandDidNotFinish, config)
 }
 
-pub async fn interaction_error_notice(error: &ModmailError, config: &Config) -> Notice {
-    error_notice(error, &Surface::Slash, Text::RequestDidNotFinish, config).await
+pub fn interaction_error_notice(error: &ModmailError, config: &Config) -> Notice {
+    error_notice(error, &Surface::Slash, Text::RequestDidNotFinish, config)
 }
 
-async fn error_notice(
+fn error_notice(
     error: &ModmailError,
     surface: &Surface,
     unexpected_headline: Text,
     config: &Config,
 ) -> Notice {
     match explain(error, surface) {
-        Explanation::Usage { key, params } => Notice::UsageHint {
-            hint: get_translated_message(config, key, Some(&params), None, None, None)
-                .await
-                .replace("{prefix}", &config.command.prefix),
+        Explanation::UsageError(UsageError {
+            usage,
+            headline,
+            expected,
+        }) => Notice::UsageError {
+            headline,
+            expected,
+            usage: usage.on(surface),
+            example: usage.example_on(surface, config.language.get_default_language()),
         },
         Explanation::Refusal { headline, details } => Notice::Refusal {
             headline,
@@ -73,13 +67,6 @@ fn new_reference_code() -> String {
 
 fn refusal(headline: Text, details: Text) -> Explanation {
     Explanation::Refusal { headline, details }
-}
-
-fn usage(key: &'static str) -> Explanation {
-    Explanation::Usage {
-        key,
-        params: HashMap::new(),
-    }
 }
 
 fn explain(error: &ModmailError, surface: &Surface) -> Explanation {
@@ -158,8 +145,8 @@ fn explain_message_error(error: &MessageError) -> Explanation {
         MessageError::NotAStaffReply => {
             refusal(Text::NotAStaffReply, Text::OnlyStaffRepliesCanBeDeleted)
         }
-        MessageError::MessageEmpty => usage("message.empty"),
-        MessageError::MessageNotFound(_)
+        MessageError::NoDirectMessage
+        | MessageError::MessageNotFound(_)
         | MessageError::EditFailed(_)
         | MessageError::DmAccessFailed(_) => Explanation::Unexpected,
     }
@@ -167,19 +154,11 @@ fn explain_message_error(error: &MessageError) -> Explanation {
 
 fn explain_command_error(error: &CommandError, surface: &Surface) -> Explanation {
     match error {
-        CommandError::InvalidFormat => usage("command.invalid_format"),
-        CommandError::MissingArguments => usage("command.missing_arguments"),
-        CommandError::InvalidArguments(typed) => Explanation::Usage {
-            key: "command.invalid_arguments",
-            params: HashMap::from([("arguments".to_string(), typed.clone())]),
-        },
-        CommandError::InvalidReminderFormat => usage("add_reminder.helper"),
-        CommandError::InvalidSnippetKeyFormat => usage("snippet.invalid_key_format"),
-        CommandError::SnippetContentTooLong => usage("snippet.content_too_long"),
-        CommandError::StatusIsMissing => usage("status.status_is_missing"),
-        CommandError::InvalidStatusValue => usage("status.invalid_status"),
-        CommandError::InvalidDiscordCategory => usage("category.invalid_discord_category"),
-        CommandError::Usage { key } => usage(key),
+        CommandError::WrongUsage(error) => Explanation::UsageError(error.clone()),
+        CommandError::Unreadable => Explanation::Unexpected,
+        CommandError::TimeSkippedByClockChange => {
+            refusal(Text::TimeSkippedByClockChange, Text::ChooseAnotherTime)
+        }
         CommandError::UnknownCommand(name) => refusal(
             Text::NoCommandNamed { name: name.clone() },
             Text::SeeEveryCommand {

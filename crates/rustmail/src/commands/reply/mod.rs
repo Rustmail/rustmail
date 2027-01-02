@@ -26,8 +26,11 @@ impl Command for ReplyCommand {
         &["r"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.reply", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![
+            REPLY_ON_SLASH.described(Text::SendsAStaffReply),
+            REPLY_ON_TEXT.described(Text::SendsAStaffReply),
+        ]
     }
 
     #[expect(
@@ -108,8 +111,8 @@ impl Command for AnonReplyCommand {
         Surfaces::TextOnly
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.reply", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![ANONREPLY.described(Text::SendsAnAnonymousReply)]
     }
 
     fn parse_text(&self, args: &str) -> ModmailResult<ReplyArgs> {
@@ -153,9 +156,12 @@ pub async fn send_staff_reply(
     if let Some(message) = invocation.message() {
         attachments.extend(message.attachments.iter().cloned());
     }
+    if content.is_none() && attachments.is_empty() {
+        return Err(nothing_typed_to_send(args.anonymous));
+    }
     let intent = extract_intent(content, &attachments)
         .await
-        .ok_or(ModmailError::Message(MessageError::MessageEmpty))?;
+        .ok_or_else(|| ModmailError::Generic("Failed to download the files of a reply".into()))?;
 
     let user_id = UserId::new(thread.user_id as u64);
     if !is_community_member(ctx, config, user_id).await? {

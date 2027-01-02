@@ -24,8 +24,8 @@ impl Command for EditCommand {
         &["e"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.edit", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![EDIT.described(Text::EditsAStaffReply)]
     }
 
     #[expect(

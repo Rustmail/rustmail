@@ -1,5 +1,10 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
+
+static NUMBER: Argument = Argument::new("id", Text::ReminderNumber, "3");
+
+pub static UNREMIND: Usage = Usage::new("unremind", &[Required(&NUMBER)]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RemoveReminderArgs {
@@ -7,27 +12,25 @@ pub struct RemoveReminderArgs {
 }
 
 pub fn parse_remove_reminder_text(args: &str) -> ModmailResult<RemoveReminderArgs> {
-    if args.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
-    match args.parse::<i64>() {
+    let typed = UNREMIND.given(args, &NUMBER)?;
+    match typed.parse::<i64>() {
         Ok(id) if id > 0 => Ok(RemoveReminderArgs { id }),
-        _ => Err(invalid_id(args)),
+        _ => Err(invalid_id(typed)),
     }
 }
 
 pub fn parse_remove_reminder_slash(options: &SlashOptions) -> ModmailResult<RemoveReminderArgs> {
     let value = options
         .number("id")
-        .ok_or(ModmailError::Command(CommandError::MissingArguments))?;
+        .ok_or_else(|| UNREMIND.missing(&NUMBER))?;
     if value.fract() != 0.0 || value < 1.0 {
-        return Err(invalid_id(&value.to_string()));
+        return Err(invalid_id(value.to_string()));
     }
     Ok(RemoveReminderArgs { id: value as i64 })
 }
 
-fn invalid_id(arg: &str) -> ModmailError {
-    ModmailError::Command(CommandError::InvalidArguments(arg.to_string()))
+fn invalid_id(typed: String) -> ModmailError {
+    UNREMIND.wrong(&NUMBER, Text::NotAValidNumber { typed })
 }
 
 #[cfg(test)]

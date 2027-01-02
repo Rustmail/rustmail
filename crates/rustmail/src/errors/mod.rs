@@ -18,8 +18,8 @@ pub mod common {
     use std::error::Error;
     use std::iter::successors;
 
-    pub fn invalid_command() -> ModmailError {
-        ModmailError::Command(CommandError::InvalidFormat)
+    pub fn unreadable_command() -> ModmailError {
+        ModmailError::Command(CommandError::Unreadable)
     }
 
     pub fn message_not_found(entity: &str) -> ModmailError {

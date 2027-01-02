@@ -22,8 +22,23 @@ impl Command for CategoryCommand {
         "category"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.category", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![
+            CATEGORY_CREATE.described(Text::CreatesACategory),
+            CATEGORY_LIST.described(Text::ListsCategories),
+            CATEGORY_RENAME.described(Text::RenamesACategory),
+            CATEGORY_MOVE.described(Text::ReordersACategory),
+            CATEGORY_DELETE.described(Text::DeletesACategory),
+            CATEGORY_ENABLE.described(Text::OffersACategory),
+            CATEGORY_DISABLE.described(Text::StopsOfferingACategory),
+            CATEGORY_TIMEOUT.described(Text::LimitsTheChoiceTime),
+            CATEGORY_ON.described(Text::AsksForACategory),
+            CATEGORY_OFF.described(Text::StopsAskingForACategory),
+            CATEGORY_ROLES_ADD.described(Text::PingsARoleForACategory),
+            CATEGORY_ROLES_REMOVE.described(Text::StopsPingingARoleForACategory),
+            CATEGORY_ROLES_LIST.described(Text::ListsTheRolesOfACategory),
+            CATEGORY_ROLES_CLEAR.described(Text::RemovesTheRolesOfACategory),
+        ]
     }
 
     #[expect(

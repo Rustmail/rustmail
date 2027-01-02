@@ -1,5 +1,5 @@
 use super::Text;
-use super::markup::{bold, code, numeric_date};
+use super::markup::{alternatives, bold, code, numeric_date};
 use super::time_units::{TimeUnit, two_largest_units};
 use serenity::all::Mentionable;
 use std::time::Duration;
@@ -45,6 +45,86 @@ pub fn write(text: &Text) -> String {
         Text::Close => "Fermer".to_string(),
         Text::NotADuration { typed } => format!("{} n'est pas une durée.", code(typed)),
         Text::DurationFormat => "un nombre suivi de `s`, `m`, `h` ou `d`".to_string(),
+        Text::CloseSilently => "fermer sans prévenir l'utilisateur".to_string(),
+        Text::CancelTheClosure => "annuler la fermeture programmée".to_string(),
+        Text::MissingArgument { name } => format!("Il manque l'argument {}.", code(name)),
+        Text::OnlyOneDuration => "Une seule durée peut être donnée.".to_string(),
+        Text::NotATime { typed } => format!("{} n'est pas une heure.", code(typed)),
+        Text::NotAValidNumber { typed } => format!("{} n'est pas un nombre valide.", code(typed)),
+        Text::NumberTooLow { typed } => format!("{} est trop petit.", code(typed)),
+        Text::NotAMemberOrRole { typed } => {
+            format!("{} n'est ni un membre ni un rôle.", code(typed))
+        }
+        Text::NotARole { typed } => format!("{} n'est pas un rôle.", code(typed)),
+        Text::NotADiscordCategoryId { typed } => format!(
+            "{} n'est pas l'identifiant d'une catégorie Discord.",
+            code(typed)
+        ),
+        Text::NotAStatus { typed } => format!("{} n'est pas un statut.", code(typed)),
+        Text::NotASnippetKey { typed } => {
+            format!("{} ne peut pas être la clé d'un snippet.", code(typed))
+        }
+        Text::SnippetContentTooLong => "Le contenu est trop long.".to_string(),
+        Text::NoSubcommandNamed { name } => {
+            format!("Aucune sous-commande ne s'appelle {}.", code(name))
+        }
+        Text::NotUnderstood { typed } => format!("{} n'a pas été compris.", code(typed)),
+        Text::TimeSkippedByClockChange => {
+            "Cette heure n'existe pas aujourd'hui, à cause du changement d'heure.".to_string()
+        }
+        Text::ChooseAnotherTime => "Choisissez une autre heure.".to_string(),
+        Text::NothingToSend => "Il n'y a rien à envoyer.".to_string(),
+        Text::OneOf { choices } => alternatives(choices, "ou"),
+        Text::NothingOr { keyword } => format!("rien, ou {}", code(keyword)),
+        Text::CancelTheAlert => "annuler l'alerte".to_string(),
+        Text::UserIdOrMention => "un identifiant d'utilisateur ou une mention".to_string(),
+        Text::MemberOrRole => {
+            "un membre ou un rôle, par son identifiant ou une mention".to_string()
+        }
+        Text::RoleIdOrMention => "un rôle, par son identifiant ou une mention".to_string(),
+        Text::RoleNameOrMention => "le nom d'un rôle, ou une mention".to_string(),
+        Text::OneOfYourRoles => "l'un de vos rôles".to_string(),
+        Text::BannedUser => "un identifiant, une mention ou un nom d'utilisateur".to_string(),
+        Text::StaffReplyNumber => "le numéro écrit en bas de la réponse du staff".to_string(),
+        Text::NewReplyContent => "le nouveau texte de la réponse du staff".to_string(),
+        Text::ReplyContent => "le texte à envoyer".to_string(),
+        Text::ReplyFile => "un fichier à envoyer".to_string(),
+        Text::HideYourName => "cacher votre nom à l'utilisateur".to_string(),
+        Text::MessageSnippetOrFile => "un message, un snippet ou un fichier".to_string(),
+        Text::TypedReplyContent => {
+            "un texte, un snippet écrit `{{clé}}`, ou un fichier joint".to_string()
+        }
+        Text::CommandName => "le nom d'une commande".to_string(),
+        Text::TicketLabel => "un libellé pour ce ticket, ou rien pour l'enlever".to_string(),
+        Text::TimeOfDay => "une heure et ses minutes, de `00:00` à `23:59`".to_string(),
+        Text::RolesToRemind => "les rôles à mentionner, séparés par des virgules".to_string(),
+        Text::ReminderContent => "le texte du rappel".to_string(),
+        Text::ReminderNumber => {
+            "le numéro écrit en bas du message qui a confirmé le rappel".to_string()
+        }
+        Text::SnippetKey => "la clé du snippet : lettres, chiffres, `-` et `_`".to_string(),
+        Text::SnippetKeyOrOneOf { choices } => {
+            format!("la clé d'un snippet, ou {}", alternatives(choices, "ou"))
+        }
+        Text::SnippetContent { max } => format!("le texte du snippet, {max} caractères au plus"),
+        Text::DiscordCategoryName => "le nom d'une catégorie Discord".to_string(),
+        Text::DiscordCategoryId => "l'identifiant d'une catégorie Discord".to_string(),
+        Text::CategoryName => "le nom de la catégorie".to_string(),
+        Text::CurrentCategoryName => "le nom actuel de la catégorie".to_string(),
+        Text::NewCategoryName => "le nouveau nom de la catégorie".to_string(),
+        Text::CategoryDescription => "une courte phrase sur la catégorie".to_string(),
+        Text::CategoryEmoji => "un emoji pour le bouton de la catégorie".to_string(),
+        Text::CategoryPosition => {
+            "la place de la catégorie dans la liste, en nombre entier".to_string()
+        }
+        Text::SecondsAtLeast { min } => format!("un nombre de secondes, {min} ou plus"),
+        Text::ExampleReply => "Votre remboursement est en route.".to_string(),
+        Text::ExampleFile => "reçu.png".to_string(),
+        Text::ExampleReminder => "Rappeler le client".to_string(),
+        Text::ExampleKeyword => "remboursement".to_string(),
+        Text::ExampleCategory => "Facturation".to_string(),
+        Text::ExampleNewCategory => "Paiements".to_string(),
+        Text::ExampleCategoryDescription => "Factures et remboursements".to_string(),
         Text::NoSnippetNamed { key } => format!("Aucun snippet ne s'appelle {}.", code(key)),
         Text::SeeEverySnippet { command } => format!("Pour tous les voir : {}.", code(command)),
         Text::CommandDidNotFinish => {
@@ -247,6 +327,129 @@ pub fn write(text: &Text) -> String {
         }
         Text::OnlyMembersCanOpenATicket => {
             "Seuls les membres du serveur peuvent ouvrir un ticket.".to_string()
+        }
+        Text::TakesThisTicket => {
+            "Prend en charge ce ticket. Son salon prend votre nom.".to_string()
+        }
+        Text::ReleasesThisTicket => {
+            "Libère ce ticket, pour que quelqu'un d'autre le prenne en charge.".to_string()
+        }
+        Text::ShowsTheResponseTime => {
+            "Affiche le temps de réponse du bot et de Discord.".to_string()
+        }
+        Text::ShowsTheVersion => "Affiche la version de Rustmail.".to_string(),
+        Text::ShowsTheUserId => "Affiche l'identifiant de l'utilisateur de ce ticket.".to_string(),
+        Text::RecoversMissedMessages => {
+            "Ajoute à leurs tickets les messages que le bot a manqués. Le bot le fait \
+             aussi à son démarrage."
+                .to_string()
+        }
+        Text::DeletesALeftoverChannel => {
+            "Supprime le salon d'un ticket dont l'utilisateur a quitté le serveur, ou \
+             un salon resté dans la catégorie de réception."
+                .to_string()
+        }
+        Text::ClosesThisTicket => "Ferme ce ticket, tout de suite ou après un délai.".to_string(),
+        Text::AlertsYou => {
+            "Vous mentionne la prochaine fois que l'utilisateur de ce ticket écrit.".to_string()
+        }
+        Text::ShowsABannedUser => {
+            "Affiche ce qui a été enregistré au bannissement d'un utilisateur, comme \
+             ses rôles et la raison."
+                .to_string()
+        }
+        Text::DeletesAStaffReply => {
+            "Supprime une réponse du staff dans ce ticket, et chez l'utilisateur aussi.".to_string()
+        }
+        Text::EditsAStaffReply => {
+            "Modifie le texte d'une réponse du staff dans ce ticket, et chez \
+             l'utilisateur aussi."
+                .to_string()
+        }
+        Text::ExplainsCommands => "Liste toutes les commandes, ou en explique une.".to_string(),
+        Text::ListsPastTickets => {
+            "Liste les anciens tickets d'un utilisateur, ou de l'utilisateur de ce ticket."
+                .to_string()
+        }
+        Text::MovesThisTicket => "Déplace ce ticket dans une autre catégorie Discord.".to_string(),
+        Text::OpensATicket => "Ouvre un ticket avec un utilisateur.".to_string(),
+        Text::LabelsThisTicket => "Ajoute un libellé au nom de ce salon, ou l'enlève.".to_string(),
+        Text::ChangesTheStatus => {
+            "Change le statut du bot. Seuls les administrateurs du bot peuvent \
+             choisir `maintenance`."
+                .to_string()
+        }
+        Text::GivesAccess => {
+            "Donne accès à ce ticket à un membre, ou à tous les membres d'un rôle.".to_string()
+        }
+        Text::TakesAccessAway => {
+            "Retire l'accès à ce ticket à un membre, ou à tous les membres d'un rôle.".to_string()
+        }
+        Text::CancelsAReminder => "Annule un rappel.".to_string(),
+        Text::TurnsRemindersOnOrOff => {
+            "Active ou désactive les rappels pour l'un de vos rôles.".to_string()
+        }
+        Text::SetsAReminder => {
+            "Vous mentionne, ou les membres de certains rôles, dans ce ticket à une \
+             heure donnée. Une heure déjà passée vaut pour demain."
+                .to_string()
+        }
+        Text::TurnsRemindersBackOn => "Réactive les rappels pour l'un de vos rôles.".to_string(),
+        Text::TurnsRemindersOff => "Désactive les rappels pour l'un de vos rôles.".to_string(),
+        Text::SendsAStaffReply => {
+            "Envoie une réponse du staff à l'utilisateur de ce ticket.".to_string()
+        }
+        Text::SendsAnAnonymousReply => {
+            "Envoie une réponse du staff qui cache votre nom à l'utilisateur de ce ticket."
+                .to_string()
+        }
+        Text::CreatesASnippet => "Crée un snippet.".to_string(),
+        Text::ListsSnippets => "Liste tous les snippets.".to_string(),
+        Text::ShowsASnippet => "Affiche un snippet.".to_string(),
+        Text::EditsASnippet => "Modifie le contenu d'un snippet.".to_string(),
+        Text::DeletesASnippet => "Supprime un snippet.".to_string(),
+        Text::SendsASnippet => "Envoie un snippet à l'utilisateur de ce ticket.".to_string(),
+        Text::CreatesACategory => "Crée une catégorie.".to_string(),
+        Text::ListsCategories => "Liste toutes les catégories.".to_string(),
+        Text::RenamesACategory => "Renomme une catégorie.".to_string(),
+        Text::ReordersACategory => "Change la place d'une catégorie dans la liste.".to_string(),
+        Text::DeletesACategory => "Supprime une catégorie.".to_string(),
+        Text::OffersACategory => "Propose une catégorie aux utilisateurs.".to_string(),
+        Text::StopsOfferingACategory => {
+            "Arrête de proposer une catégorie aux utilisateurs.".to_string()
+        }
+        Text::LimitsTheChoiceTime => {
+            "Règle le temps laissé aux utilisateurs pour choisir une catégorie.".to_string()
+        }
+        Text::AsksForACategory => "Demande aux utilisateurs de choisir une catégorie.".to_string(),
+        Text::StopsAskingForACategory => {
+            "Arrête de demander aux utilisateurs de choisir une catégorie.".to_string()
+        }
+        Text::PingsARoleForACategory => {
+            "Mentionne un rôle quand un ticket s'ouvre dans une catégorie.".to_string()
+        }
+        Text::StopsPingingARoleForACategory => {
+            "Arrête de mentionner un rôle à l'ouverture des tickets d'une catégorie.".to_string()
+        }
+        Text::ListsTheRolesOfACategory => {
+            "Liste les rôles mentionnés pour une catégorie.".to_string()
+        }
+        Text::RemovesTheRolesOfACategory => {
+            "Arrête de mentionner tous les rôles d'une catégorie.".to_string()
+        }
+        Text::Commands => "Commandes".to_string(),
+        Text::SameNameOnBothSurfaces => {
+            "Presque toutes existent en commande texte et en commande slash, sous le \
+             même nom."
+                .to_string()
+        }
+        Text::ExplainOneCommand { command } => {
+            format!("Pour en savoir plus sur l'une d'elles : {}.", code(command))
+        }
+        Text::AlsoWritten { command } => format!("Plus court : {}", code(command)),
+        Text::Explained { written, meaning } => format!("{} : {}", code(written), write(meaning)),
+        Text::SuchAs { expected, example } => {
+            format!("{}, par exemple {}", write(expected), code(example))
         }
         Text::Expected { what } => format!("Attendu : {}", write(what)),
         Text::Usage { usage } => format!("Utilisation : {}", code(usage)),

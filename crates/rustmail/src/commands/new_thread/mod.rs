@@ -32,8 +32,8 @@ impl Command for NewThreadCommand {
         true
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.new_thread", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![NEW_THREAD.described(Text::OpensATicket)]
     }
 
     #[expect(

@@ -1,14 +1,16 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
 use serenity::all::UserId;
 
+static USER: Argument = Argument::new("user_id", Text::UserIdOrMention, EXAMPLE_ID);
+
+pub static NEW_THREAD: Usage = Usage::new("new_thread", &[Required(&USER)]);
+
 pub fn parse_new_thread_text(args: &str) -> ModmailResult<UserId> {
-    if args.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
-    parse_user_id(args)
-        .ok_or_else(|| ModmailError::Command(CommandError::InvalidArguments(args.to_string())))
+    let typed = NEW_THREAD.given(args, &USER)?;
+    parse_user_id(&typed).ok_or_else(|| NEW_THREAD.wrong(&USER, Text::NotAUserId { typed }))
 }
 
 pub fn parse_new_thread_slash(options: &SlashOptions) -> ModmailResult<UserId> {
@@ -17,7 +19,7 @@ pub fn parse_new_thread_slash(options: &SlashOptions) -> ModmailResult<UserId> {
     }
     match options.target() {
         Some(SlashTarget::User(user)) => Ok(*user),
-        _ => Err(ModmailError::Command(CommandError::MissingArguments)),
+        _ => Err(NEW_THREAD.missing(&USER)),
     }
 }
 

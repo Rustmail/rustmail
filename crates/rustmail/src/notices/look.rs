@@ -118,15 +118,6 @@ impl Notice {
                 ],
                 footer: None,
             },
-            Notice::UsageHint { hint } => {
-                let (headline, body) = hint.split_once('\n').unwrap_or((hint, ""));
-                Look::Embed {
-                    colour: ORANGE,
-                    headline: format!("✏️ {headline}"),
-                    body: vec![body.trim().to_string()],
-                    footer: None,
-                }
-            }
             Notice::Refusal { headline, details } => Look::Embed {
                 colour: ORANGE,
                 headline: format!("🚫 {}", write(headline)),
@@ -153,7 +144,6 @@ impl Notice {
             Notice::Information { buttons, .. } | Notice::Warning { buttons, .. } => buttons,
             Notice::Confirmation { .. }
             | Notice::UsageError { .. }
-            | Notice::UsageHint { .. }
             | Notice::Refusal { .. }
             | Notice::UnexpectedError { .. } => &[],
         }

@@ -7,6 +7,8 @@ use crate::prelude::utils::*;
 use serenity::all::{CommandType, CreateCommand};
 use std::collections::HashMap;
 
+static VERSION: Usage = Usage::new("version", &[]);
+
 pub struct VersionCommand;
 
 impl Command for VersionCommand {
@@ -20,8 +22,8 @@ impl Command for VersionCommand {
         &["v"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.version", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![VERSION.described(Text::ShowsTheVersion)]
     }
 
     #[expect(

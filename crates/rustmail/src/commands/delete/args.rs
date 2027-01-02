@@ -1,6 +1,11 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use serenity::all::MessageId;
+
+static NUMBER: Argument = Argument::new("message_id", Text::StaffReplyNumber, "3");
+
+pub static DELETE: Usage = Usage::new("delete", &[Required(&NUMBER)]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeleteArgs {
@@ -9,35 +14,34 @@ pub enum DeleteArgs {
 }
 
 pub fn parse_delete_text(args: &str) -> ModmailResult<DeleteArgs> {
-    if args.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
-    }
-    match args.parse::<i64>() {
+    let typed = DELETE.given(args, &NUMBER)?;
+    match typed.parse::<i64>() {
         Ok(number) if number > 0 => Ok(DeleteArgs::Number(number)),
-        _ => Err(invalid_number(args)),
+        _ => Err(invalid_number(typed)),
     }
 }
 
 pub fn parse_delete_slash(options: &SlashOptions) -> ModmailResult<DeleteArgs> {
     if let Some(value) = options.number("message_id") {
         if value.fract() != 0.0 || value < 1.0 {
-            return Err(invalid_number(&value.to_string()));
+            return Err(invalid_number(value.to_string()));
         }
         return Ok(DeleteArgs::Number(value as i64));
     }
     match options.target() {
         Some(SlashTarget::Message(message)) => Ok(DeleteArgs::Message(message.id)),
-        _ => Err(ModmailError::Command(CommandError::MissingArguments)),
+        _ => Err(DELETE.missing(&NUMBER)),
     }
 }
 
-fn invalid_number(arg: &str) -> ModmailError {
-    ModmailError::Command(CommandError::InvalidArguments(arg.to_string()))
+fn invalid_number(typed: String) -> ModmailError {
+    DELETE.wrong(&NUMBER, Text::NotAValidNumber { typed })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::*;
 
     #[test]
     fn text_number() {
@@ -46,8 +50,14 @@ mod tests {
 
     #[test]
     fn text_rejects_missing_and_invalid_numbers() {
-        for args in ["", "abc", "0", "-1", "2 3"] {
-            assert!(parse_delete_text(args).is_err(), "{args:?}");
+        for (typed, problem) in [
+            ("", "The argument `message_id` is missing."),
+            ("abc", "`abc` is not a valid number."),
+            ("0", "`0` is not a valid number."),
+            ("-1", "`-1` is not a valid number."),
+            ("2 3", "`2 3` is not a valid number."),
+        ] {
+            assert_eq!(told(parse_delete_text(typed)), problem);
         }
     }
 
@@ -66,10 +76,10 @@ mod tests {
     }
 
     #[test]
-    fn slash_without_number_or_target_is_missing_arguments() {
-        assert!(matches!(
-            parse_delete_slash(&SlashOptions::default()),
-            Err(ModmailError::Command(CommandError::MissingArguments))
-        ));
+    fn slash_without_number_or_target_names_the_missing_argument() {
+        assert_eq!(
+            told(parse_delete_slash(&SlashOptions::default())),
+            "The argument `message_id` is missing."
+        );
     }
 }

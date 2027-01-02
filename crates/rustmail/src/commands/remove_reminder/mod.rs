@@ -23,8 +23,8 @@ impl Command for RemoveReminderCommand {
         &["urem"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.remove_reminder", None, None, None, None).await
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![UNREMIND.described(Text::CancelsAReminder)]
     }
 
     #[expect(

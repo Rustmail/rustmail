@@ -22,25 +22,9 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Votre pièce jointe est trop volumineuse ! Discord a une limite de taille de fichier de 8 Mo pour les pièces jointes. Veuillez réduire la taille du fichier ou envoyer un lien."),
     );
     dict.messages.insert(
-        "command.invalid_format".to_string(),
-        DictionaryMessage::new("Format de commande invalide")
-            .with_description("La syntaxe de la commande est incorrecte")
-            .with_help("Utilisez `{prefix}help` pour voir le format correct de la commande"),
-    );
-    dict.messages.insert(
         "command.command_failed".to_string(),
         DictionaryMessage::new("La commande a échoué : {error}")
             .with_description("La commande n'a pas pu être exécutée"),
-    );
-    dict.messages.insert(
-        "command.missing_arguments".to_string(),
-        DictionaryMessage::new("Arguments requis manquants")
-            .with_description("Cette commande nécessite des paramètres supplémentaires"),
-    );
-    dict.messages.insert(
-        "command.invalid_arguments".to_string(),
-        DictionaryMessage::new("Arguments invalides : {arguments}")
-            .with_description("Un ou plusieurs arguments sont invalides"),
     );
     dict.messages.insert(
         "command.unknown_slash_command".to_string(),
@@ -72,11 +56,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "message.too_long".to_string(),
         DictionaryMessage::new("Message trop long")
             .with_description("Les messages Discord ne peuvent pas dépasser 2000 caractères"),
-    );
-    dict.messages.insert(
-        "message.empty".to_string(),
-        DictionaryMessage::new("Le message ne peut pas être vide")
-            .with_description("Veuillez fournir un message à envoyer"),
     );
     dict.messages.insert(
         "validation.out_of_range".to_string(),
@@ -143,45 +122,9 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Un nouveau ticket de support a été ouvert ou récupéré"),
     );
     dict.messages.insert(
-        "reply.missing_content".to_string(),
-        DictionaryMessage::new("Veuillez fournir un message à envoyer à l'utilisateur.")
-            .with_description("Vous devez fournir un message pour répondre à l'utilisateur."),
-    );
-    dict.messages.insert(
         "reply.send_failed_thread".to_string(),
         DictionaryMessage::new("Échec de l'envoi du message dans le salon.")
             .with_description("Le rustmail n'a pas pu envoyer le message dans le salon du thread."),
-    );
-    dict.messages.insert(
-        "edit.validation.invalid_format".to_string(),
-        DictionaryMessage::new(
-            "❌ Format de commande invalide. Utilisation : `edit <numéro> <nouveau message>`",
-        )
-        .with_description("Le format de la commande edit est invalide."),
-    );
-    dict.messages.insert(
-        "edit.validation.missing_number".to_string(),
-        DictionaryMessage::new("❌ Format invalide. Il manque le numéro du message. Exemple : `edit 3 Nouveau message`")
-            .with_description("Le numéro du message est manquant dans la commande edit."),
-    );
-    dict.messages.insert(
-        "edit.validation.missing_content".to_string(),
-        DictionaryMessage::new(
-            "❌ Format invalide. Il manque le contenu. Exemple : `edit 3 Nouveau message`",
-        )
-        .with_description("Le contenu du nouveau message est manquant dans la commande edit."),
-    );
-    dict.messages.insert(
-        "edit.validation.invalid_number".to_string(),
-        DictionaryMessage::new(
-            "❌ Le numéro du message est invalide. Il doit être un nombre positif.",
-        )
-        .with_description("Le numéro du message doit être positif."),
-    );
-    dict.messages.insert(
-        "edit.validation.empty_content".to_string(),
-        DictionaryMessage::new("❌ Le nouveau message ne peut pas être vide.")
-            .with_description("Le contenu du nouveau message ne peut pas être vide."),
     );
     dict.messages.insert(
         "edit.modification_from_user".to_string(),
@@ -310,11 +253,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         .with_description("La commande move_thread doit être utilisée dans un canal de thread"),
     );
     dict.messages.insert(
-        "move_thread.missing_category".to_string(),
-        DictionaryMessage::new("❌ Veuillez spécifier un nom de catégorie. Utilisation : `{prefix}move_thread <nom_catégorie>`")
-            .with_description("Le nom de la catégorie est manquant dans la commande move_thread"),
-    );
-    dict.messages.insert(
         "move_thread.failed_to_fetch_categories".to_string(),
         DictionaryMessage::new("❌ Échec de récupération des catégories du serveur")
             .with_description(
@@ -335,11 +273,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "move_thread.success".to_string(),
         DictionaryMessage::new("✅ Thread déplacé vers la catégorie **{category}** par <@{staff}>")
             .with_description("Le thread a été déplacé avec succès vers la nouvelle catégorie"),
-    );
-    dict.messages.insert(
-        "new_thread.missing_user".to_string(),
-        DictionaryMessage::new("❌ Veuillez spécifier un utilisateur. Utilisation : `{prefix}new <id_utilisateur_ou_mention>`")
-            .with_description("L'ID utilisateur ou la mention est manquant dans la commande new_thread"),
     );
     dict.messages.insert(
         "new_thread.user_has_thread".to_string(),
@@ -399,13 +332,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             "❌ Cette commande ne peut être utilisée que dans un thread de support",
         )
         .with_description("La commande delete doit être utilisée dans un canal de thread"),
-    );
-    dict.messages.insert(
-        "delete.missing_number".to_string(),
-        DictionaryMessage::new(
-            "❌ Veuillez spécifier un numéro de message. Utilisation : `{prefix}delete <numéro>`",
-        )
-        .with_description("Le numéro de message est manquant dans la commande delete"),
     );
     dict.messages.insert(
         "delete.message_not_found".to_string(),
@@ -683,10 +609,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Vous êtes maintenant désinscrit des rappels du rôle **{role}**."),
     );
     dict.messages.insert(
-        "reminder_subscription.missing_role".to_string(),
-        DictionaryMessage::new("Veuillez spécifier un rôle. Usage : `{prefix}rem subscribe <role>` ou `{prefix}rem unsubscribe <role>`"),
-    );
-    dict.messages.insert(
         "slash_command.reminder_subscribe_description".to_string(),
         DictionaryMessage::new("S'inscrire ou se désinscrire des rappels d'un rôle"),
     );
@@ -701,10 +623,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "slash_command.add_reminder_roles_argument_description".to_string(),
         DictionaryMessage::new("Rôles à cibler (séparés par des virgules, ex: dev,mod)"),
-    );
-    dict.messages.insert(
-        "help.reminder_subscription".to_string(),
-        DictionaryMessage::new("Gérer vos inscriptions aux rappels par rôle. `!rem subscribe <role>` pour s'inscrire, `!rem unsubscribe <role>` pour se désinscrire. Vous devez avoir le rôle pour modifier votre inscription."),
     );
     dict.messages.insert(
         "logs_command.next".to_string(),
@@ -735,117 +653,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Vous avez déjà un rappel programmé à cette heure."),
     );
     dict.messages.insert(
-        "help.add_reminder".to_string(),
-        DictionaryMessage::new("Configure un rappel à une heure spécifique. Usage : `!rem <HH:MM> [contenu]` pour un rappel personnel, ou `!rem <HH:MM> @role1,@role2 [contenu]` pour cibler des rôles (ex: `!rem 14:30 @dev,@mod Réunion`). Vous pouvez aussi utiliser les mentions Discord. Si l'heure est déjà passée, le rappel sera programmé pour demain. Utilisez `!rem subscribe <rôle>` ou `!rem unsubscribe <rôle>` pour gérer vos notifications."),
-    );
-    dict.messages.insert(
-        "help.add_staff".to_string(),
-        DictionaryMessage::new("Ajoute un membre du staff ou tous les membres d'un rôle à un ticket. Faites `!addmod <id|@user|@role>` ou `!am <id|@user|@role>` dans un ticket."),
-    );
-    dict.messages.insert(
-        "help.alert".to_string(),
-        DictionaryMessage::new("Configure une alerte pour un utilisateur lorsqu'il envoie un nouveau message. Pour programmer une alerte, faites `!alert` dans un ticket. Pour annuler une alerte programmée, faites `!alert cancel` ou `!alert c`."),
-    );
-    dict.messages.insert(
-        "help.close".to_string(),
-        DictionaryMessage::new("Ferme le ticket actuel. Vous pouvez spécifier un délai avant la fermeture en faisant : `!close <durée (d, h, m ou s)>` ou `!c <durée (d, h, m ou s)>`. Vous pouvez ajouter l'option `--silent` ou `-s` pour ne pas avertir l'utilisateur que son ticket a été fermé. Vous pouvez également annuler une fermeture programmée en faisant `!close --cancel`, `!close -c` ou `!close cancel`."),
-    );
-    dict.messages.insert(
-        "help.delete".to_string(),
-        DictionaryMessage::new("Supprime un message spécifique dans un fil de discussion. Pour ce faire, faites `!delete <id du message>` dans un ticket."),
-    );
-    dict.messages.insert(
-        "help.edit".to_string(),
-        DictionaryMessage::new("Modifie le contenu d'un message précédemment envoyé dans un ticket. Pour modifier un message, faites `!edit <id du message> <nouveau contenu>` ou `!e <id du message> <nouveau contenu>` dans un ticket."),
-    );
-    dict.messages.insert(
-        "help.force_close".to_string(),
-        DictionaryMessage::new("Ferme un ticket lorsqu'une erreur empêche la fermeture normale. Cette commande disparaîtra dans les prochaines versions. Pour forcer la fermeture d'un ticket, faites `!force_close` ou `!fc` dans un ticket."),
-    );
-    dict.messages.insert(
-        "help.category".to_string(),
-        DictionaryMessage::new(
-            "Gère les catégories de tickets que les utilisateurs peuvent sélectionner pour diriger leurs demandes.\n\n\
-            **Sous-commandes :**\n\
-            `create <discord_category_id> <nom> [| description] [| emoji]` - Crée une nouvelle catégorie.\n\
-            `list` - Affiche la liste des catégories configurées.\n\
-            `rename <ancien_nom> <nouveau_nom>` - Renomme une catégorie existante.\n\
-            `move <nom> <position>` - Change la position d'une catégorie.\n\
-            `delete <nom>` ou `remove <nom>` - Supprime une catégorie.\n\
-            `enable <nom>` - Active une catégorie spécifique.\n\
-            `disable <nom>` - Désactive une catégorie spécifique.\n\
-            `on` - Active globalement la fonctionnalité de sélection de catégorie.\n\
-            `off` - Désactive globalement la fonctionnalité de sélection de catégorie.\n\
-            `timeout <secondes>` - Définit le délai (en secondes) dont disposent les utilisateurs pour choisir une catégorie avant le choix par défaut.\n\
-            `roles add <nom> <role_id>` - Associe un rôle à une catégorie ; le rôle est mentionné à l'ouverture d'un ticket dans la catégorie.\n\
-            `roles remove <nom> <role_id>` - Dissocie un rôle d'une catégorie.\n\
-            `roles list <nom>` - Affiche les rôles associés à une catégorie.\n\
-            `roles clear <nom>` - Dissocie tous les rôles d'une catégorie."
-        ),
-    );
-    dict.messages.insert(
-        "help.help".to_string(),
-        DictionaryMessage::new("Affiche une liste de toutes les commandes disponibles avec une brève description. Pour afficher le message d'aide, faites `!help`. Si vous souhaitez obtenir de l'aide sur une commande spécifique, faites `!help <nom_de_la_commande>`."),
-    );
-    dict.messages.insert(
-        "help.id".to_string(),
-        DictionaryMessage::new("Affiche l'identifiant Discord de l'utilisateur associé au ticket. Pour afficher l'ID de l'utilisateur, faites `!id` dans un ticket."),
-    );
-    dict.messages.insert(
-        "help.logs".to_string(),
-        DictionaryMessage::new("Récupère les logs de tous les anciens tickets d'un utilisateur. Vous pouvez soit spécifier un identifiant Discord (`!logs <discord_id>`), soit exécuter la commande dans un ticket pour obtenir les logs de ce ticket."),
-    );
-    dict.messages.insert(
-        "help.move".to_string(),
-        DictionaryMessage::new("Déplace le ticket actuel vers une autre catégorie. Pour déplacer un ticket, faites `!move <catégorie>` ou `!mv <catégorie>` dans le ticket."),
-    );
-    dict.messages.insert(
-        "help.new_thread".to_string(),
-        DictionaryMessage::new("Crée un nouveau ticket pour un utilisateur spécifié. Pour créer un ticket, faites `!new_thread <utilisateur>` ou `!nt <utilisateur>`."),
-    );
-    dict.messages.insert(
-        "help.recover".to_string(),
-        DictionaryMessage::new("Lance le processus de récupération des messages manquants dans les tickets Modmail. Ce processus est automatique, mais cette commande permet de le relancer manuellement si nécessaire. Pour cela, faites `!recover`."),
-    );
-    dict.messages.insert(
-        "help.remove_reminder".to_string(),
-        DictionaryMessage::new("Supprime un rappel que vous avez précédemment configuré. Pour supprimer un rappel, faites `!unremind <id>` ou `!urem <id>`."),
-    );
-    dict.messages.insert(
-        "help.remove_staff".to_string(),
-        DictionaryMessage::new("Retire un membre du staff ou tous les membres d'un rôle du ticket actuel. Faites `!delmod <id|@user|@role>` ou `!dm <id|@user|@role>` dans le ticket."),
-    );
-    dict.messages.insert(
-        "help.reply".to_string(),
-        DictionaryMessage::new("Répond dans un ticket. Pour répondre, faites `!reply <message> [attachment]` ou `!r <message> [attachment]` dans le ticket. Si vous souhaitez répondre anonymement, utilisez la commande `!anonreply`, `!ar`, ou spécifiez l'option dans la commande slash `reply`."),
-    );
-    dict.messages.insert(
-        "help.message".to_string(),
-        DictionaryMessage::new("## Commandes :\n\n**Toutes les commandes** disponibles sont également utilisables via des **__commandes slash__** portant le __même nom__.\n\nSi vous souhaitez obtenir de l'aide sur une commande spécifique, faites `!help <nom_de_la_commande>`.\n\n")
-    );
-    dict.messages.insert(
-        "help.take".to_string(),
-        DictionaryMessage::new("Permet de prendre en charge un ticket en remplaçant le nom de celui-ci par le vôtre. Pour prendre en charge un ticket, faites `!take` dans le ticket."),
-    );
-    dict.messages.insert(
-        "help.release".to_string(),
-        DictionaryMessage::new("Permet de ne plus prendre en charge un ticket pris en charge via la commande `take`. Pour libérer un ticket, faites `!release` dans le ticket."),
-    );
-    dict.messages.insert(
-        "help.ping".to_string(),
-        DictionaryMessage::new("Permet d'afficher la latence actuelle du bot."),
-    );
-    dict.messages.insert(
-        "help.version".to_string(),
-        DictionaryMessage::new(
-            "Affiche la version de Rustmail actuellement en cours d'exécution. Utilisez `!version` ou `!v`.",
-        ),
-    );
-    dict.messages.insert(
-        "add_reminder.helper".to_string(),
-        DictionaryMessage::new("Format incorrect. Utilisation : `{prefix}remind ou {prefix}rem <HH:MM> [contenu du rappel]`"),
-    );
-    dict.messages.insert(
         "take.confirmation".to_string(),
         DictionaryMessage::new("Le ticket est maintenant pris en charge par {staff}.\nA cause de **l’API de Discord**, le changement de nom du salon peut prendre jusqu’à **10 minutes**."),
     );
@@ -872,10 +679,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "release.confirmation_rate_limited".to_string(),
         DictionaryMessage::new("Le ticket n’est plus pris en charge par {staff}.\n⚠️ **L’API de Discord** impose une limite de **2** modifications de nom de salon toutes les **10 minutes**. Le changement sera **__automatiquement__** appliqué une fois le délai écoulé."),
-    );
-    dict.messages.insert(
-        "help.rename".to_string(),
-        DictionaryMessage::new("Renomme le ticket en ajoutant un libellé personnalisé. Le nom du joueur et le statut restent visibles. Utilisez `!rename <libellé>` ou `!rn <libellé>`. Utilisez `!rename` sans argument pour supprimer le libellé."),
     );
     dict.messages.insert(
         "rename.confirmation".to_string(),
@@ -911,12 +714,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "slash_command.baninfo_query_option".to_string(),
         DictionaryMessage::new(
             "ID utilisateur ou pseudo à rechercher parmi les utilisateurs bannis.",
-        ),
-    );
-    dict.messages.insert(
-        "help.baninfo".to_string(),
-        DictionaryMessage::new(
-            "Affiche les informations enregistrées lors du ban d'un utilisateur. Utilise `!baninfo <user_id|pseudo>` ou `!bi <...>`. Utile pour restaurer un compte compromis : rôles, surnom, date d'arrivée, raison et auteur du ban sont conservés.",
         ),
     );
     dict.messages.insert(
@@ -1001,22 +798,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Gérer les snippets/modèles de messages"),
     );
     dict.messages.insert(
-        "slash_command.snippet_command_help".to_string(),
-        DictionaryMessage::new(
-            "Gérer les snippets/modèles de messages\n\n\
-            **Sous-commandes :**\n\
-            • `/snippet create <clé> <contenu>` - Créer un nouveau snippet\n\
-            • `/snippet list` - Lister tous les snippets disponibles\n\
-            • `/snippet show <clé>` - Afficher le contenu d'un snippet spécifique\n\
-            • `/snippet edit <clé> <contenu>` - Modifier un snippet existant\n\
-            • `/snippet delete <clé>` - Supprimer un snippet\n\
-            • `/snippet use <clé>` - Utiliser un snippet pour répondre\n\n\
-            **Utilisation rapide :**\n\
-            • Commande slash : `/snippet use <clé>` ou `/reply snippet:<clé>`\n\
-            • Commande texte : `!snippet <clé>` ou `!reply {{clé}}`",
-        ),
-    );
-    dict.messages.insert(
         "slash_command.snippet_create_description".to_string(),
         DictionaryMessage::new("Créer un nouveau snippet"),
     );
@@ -1053,14 +834,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Utiliser un snippet au lieu de taper un message"),
     );
 
-    dict.messages.insert(
-        "snippet.invalid_key_format".to_string(),
-        DictionaryMessage::new("La clé du snippet doit contenir uniquement des caractères alphanumériques, des tirets et des underscores."),
-    );
-    dict.messages.insert(
-        "snippet.content_too_long".to_string(),
-        DictionaryMessage::new("Le contenu du snippet doit faire 4000 caractères ou moins."),
-    );
     dict.messages.insert(
         "snippet.created".to_string(),
         DictionaryMessage::new("Snippet `{key}` créé avec succès !"),
@@ -1112,36 +885,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "snippet.created_at".to_string(),
         DictionaryMessage::new("Créé le"),
-    );
-    dict.messages.insert(
-        "snippet.unknown_subcommand".to_string(),
-        DictionaryMessage::new("Sous-commande inconnue"),
-    );
-    dict.messages.insert(
-        "snippet.text_usage".to_string(),
-        DictionaryMessage::new("Usage : `!snippet <create|list|show|edit|delete> [args]`"),
-    );
-    dict.messages.insert(
-        "snippet.text_create_usage".to_string(),
-        DictionaryMessage::new("Usage : `!snippet create <clé> <contenu>`"),
-    );
-    dict.messages.insert(
-        "snippet.text_show_usage".to_string(),
-        DictionaryMessage::new("Usage : `!snippet show <clé>`"),
-    );
-    dict.messages.insert(
-        "snippet.text_edit_usage".to_string(),
-        DictionaryMessage::new("Usage : `!snippet edit <clé> <contenu>`"),
-    );
-    dict.messages.insert(
-        "snippet.text_delete_usage".to_string(),
-        DictionaryMessage::new("Usage : `!snippet delete <clé>`"),
-    );
-    dict.messages.insert(
-        "snippet.unknown_text_subcommand".to_string(),
-        DictionaryMessage::new(
-            "Sous-commande inconnue. Utilisez : `create`, `list`, `show`, `edit`, ou `delete`",
-        ),
     );
     dict.messages.insert(
         "snippet.used".to_string(),
@@ -1772,21 +1515,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Options du Salon Système"),
     );
     dict.messages.insert(
-        "slash_command.status_command_help".to_string(),
-        DictionaryMessage::new(
-            "Permet de changer le status du bot.\n
-
-            Vous pouvez choisir le status entre :\n
-            - En ligne (`online`)\n
-            - Inactif (`idle`)\n
-            - Ne pas deranger (`dnd`)\n
-            - Invisible (`invisible`)\n
-            - Maintenance (`maintenance`) (uniquement par un admin de rustmail)\n
-            
-            Pour changer le status du bot : `!status <mode>` or `/status`",
-        ),
-    );
-    dict.messages.insert(
         "slash_command.status_command_description".to_string(),
         DictionaryMessage::new("Changer le status du bot (online, idle, dnd, invisible)"),
     );
@@ -1805,16 +1533,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "slash_command.do_not_disturb_status_mode".to_string(),
         DictionaryMessage::new("Ne pas déranger"),
-    );
-    dict.messages.insert(
-        "status.status_is_missing".to_string(),
-        DictionaryMessage::new("Le status est manquant. `!help status` pour plus d'informations."),
-    );
-    dict.messages.insert(
-        "status.invalid_status".to_string(),
-        DictionaryMessage::new(
-            "Le status est invalide. Utilisez `!help status` pour plus d'informations.",
-        ),
     );
     dict.messages.insert(
         "status.status_online".to_string(),
@@ -1871,10 +1589,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Emoji invalide."),
     );
     dict.messages.insert(
-        "category.invalid_discord_category".to_string(),
-        DictionaryMessage::new("ID de catégorie Discord invalide."),
-    );
-    dict.messages.insert(
         "category.created".to_string(),
         DictionaryMessage::new("Catégorie **{name}** créée."),
     );
@@ -1929,24 +1643,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "category.state_disabled".to_string(),
         DictionaryMessage::new("désactivée"),
-    );
-    dict.messages.insert(
-        "category.unknown_subcommand".to_string(),
-        DictionaryMessage::new("Sous-commande inconnue. Utilisez : create, list, rename, move, delete, enable, disable, timeout, on, off, roles."),
-    );
-    dict.messages.insert(
-        "category.text_usage".to_string(),
-        DictionaryMessage::new("Utilisation : `{prefix}category <create|list|rename|move|delete|enable|disable|timeout|on|off|roles> ...`"),
-    );
-    dict.messages.insert(
-        "category.create_usage".to_string(),
-        DictionaryMessage::new("Utilisation : `{prefix}category create <discord_category_id> <nom> [| description] [| emoji]`"),
-    );
-    dict.messages.insert(
-        "category.roles_usage".to_string(),
-        DictionaryMessage::new(
-            "Utilisation : `{prefix}category roles <add|remove|list|clear> <nom> [role_id]`",
-        ),
     );
     dict.messages.insert(
         "category.role_added".to_string(),

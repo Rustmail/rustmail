@@ -13,6 +13,14 @@ const ORANGE: u32 = 0xe67e22;
 const RED: u32 = 0xed4245;
 
 fn refusal(description: &str) -> Value {
+    orange_embed(description)
+}
+
+fn usage_error_notice(description: &str) -> Value {
+    orange_embed(description)
+}
+
+fn orange_embed(description: &str) -> Value {
     json!([{ "type": "rich", "color": ORANGE, "description": description }])
 }
 
@@ -100,6 +108,91 @@ async fn a_refusal_raised_after_a_public_thinking_is_private() {
     );
     assert!(bot.discord.written_messages_in(channel).is_empty());
     assert!(!bot.discord.shows_thinking());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_slash_command_typed_wrongly_is_answered_without_a_public_thinking() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+    let staff = bot.discord.owner_id;
+
+    let soon = json!([{ "name": "time_before_close", "type": 3, "value": "soon" }]);
+    bot.receive_slash_command(ticket, staff, "close", soon)
+        .await;
+
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [usage_error_notice(
+            "**✏️ `soon` is not a duration.**\n\
+             Expected: a number followed by `s`, `m`, `h` or `d`\n\
+             Usage: `/close [time_before_close] [silent] [cancel]`\n\
+             Example: `/close time_before_close:2h`"
+        )]
+    );
+    assert!(bot.discord.written_messages_in(ticket).is_empty());
+    assert!(!bot.discord.ever_showed_public_thinking());
+    assert!(!bot.discord.shows_thinking());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_usage_error_shows_how_to_write_the_text_command() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+
+    bot.receive_text_command(ticket, "!close soon").await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(ticket)),
+        [usage_error_notice(
+            "**✏️ `soon` is not a duration.**\n\
+             Expected: a number followed by `s`, `m`, `h` or `d`\n\
+             Usage: `!close [time_before_close] [--silent] [cancel]`\n\
+             Example: `!close 2h`"
+        )]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_usage_error_follows_the_configured_prefix_and_language() {
+    let mut bot = Bot::start().await;
+    bot.config.command.prefix = "mm?".to_string();
+    bot.config.language.default_language = "fr".to_string();
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+
+    bot.receive_text_command(channel, "mm?snippet create refund")
+        .await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(channel)),
+        [usage_error_notice(
+            "**✏️ Il manque l'argument `content`.**\n\
+             Attendu : le texte du snippet, 4000 caractères au plus\n\
+             Utilisation : `mm?snippet create <key> <content>`\n\
+             Exemple : `mm?snippet create remboursement Votre remboursement est en route.`"
+        )]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_reply_without_text_or_file_is_a_usage_error_in_a_ticket() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+
+    bot.receive_text_command(ticket, "!anonreply").await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(ticket)),
+        [usage_error_notice(
+            "**✏️ The argument `message` is missing.**\n\
+             Expected: some text, a snippet written as `{{key}}`, or an attached file\n\
+             Usage: `!anonreply <message>`\n\
+             Example: `!anonreply Your refund is on its way.`"
+        )]
+    );
     bot.db.cleanup().await;
 }
 
@@ -249,7 +342,7 @@ async fn an_error_answering_a_text_command_stays_by_default() {
 }
 
 #[tokio::test]
-async fn only_refusals_are_deleted_when_error_messages_are_deleted_automatically() {
+async fn refusals_and_usage_errors_are_deleted_automatically_but_not_unexpected_errors() {
     let mut bot = Bot::start().await;
     bot.config.error_handling.auto_delete_error_messages = true;
     bot.config.error_handling.error_message_ttl = Some(0);
@@ -259,6 +352,7 @@ async fn only_refusals_are_deleted_when_error_messages_are_deleted_automatically
     bot.db.pool.close().await;
     bot.receive_text_command(ticket, "!take").await;
     bot.receive_text_command(channel, "!help refnd").await;
+    bot.receive_text_command(channel, "!close soon").await;
 
     wait_until_empty(&bot, channel).await;
     sleep(Duration::from_millis(50)).await;

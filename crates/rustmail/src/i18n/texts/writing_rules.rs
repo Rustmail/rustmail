@@ -20,6 +20,7 @@ const FRENCH: LanguageFile = LanguageFile {
 
 const TYPED_OUT_COMMAND: &str = r"(^|[^\w<])[!/][a-z]";
 const EXCLAMATION_MARK: &str = "!";
+const LONGEST_LINE_RUSTFMT_HANDLES: usize = 100;
 const SKIPPED_VALUE: &str = r"\.\.\s*[})]|\b_\s*=>|:\s*_\b";
 
 fn found(pattern: &str, text: &str) -> bool {
@@ -27,7 +28,7 @@ fn found(pattern: &str, text: &str) -> bool {
 }
 
 fn string_literals() -> Regex {
-    Regex::new(r#""((?:[^"\\]|\\.)*)""#).expect("pattern")
+    Regex::new(r#"(?s)"((?:[^"\\]|\\.)*)""#).expect("pattern")
 }
 
 impl LanguageFile {
@@ -65,6 +66,15 @@ fn skips_a_value(source: &str) -> bool {
 fn language_files_follow_the_writing_rules() {
     assert_eq!(ENGLISH.problems(), Vec::<String>::new());
     assert_eq!(FRENCH.problems(), Vec::<String>::new());
+}
+
+#[test]
+fn language_files_stay_narrow_enough_for_rustfmt_to_format_them() {
+    for LanguageFile { name, source, .. } in [ENGLISH, FRENCH] {
+        let too_long = |line: &&str| line.chars().count() > LONGEST_LINE_RUSTFMT_HANDLES;
+        let too_long: Vec<&str> = source.lines().filter(too_long).collect();
+        assert!(too_long.is_empty(), "{name}: {too_long:#?}");
+    }
 }
 
 #[test]
