@@ -27,7 +27,7 @@ send direct messages to the bot, which creates dedicated channels for staff to r
 - **Web administration panel** - Manage tickets, configuration, and permissions through a browser
 - **Message editing and deletion** - Full control over ticket messages with change tracking
 - **Scheduled closures and reminders** - Automate ticket management workflows
-- **Multi-language support** - 11 languages available (EN, FR, ES, DE, IT, PT, NL, RU, ZH, JA, KO)
+- **English and French** - The bot and the panel are fully translated in both languages
 - **REST API** - Integrate with external tools and automation
 
 ---

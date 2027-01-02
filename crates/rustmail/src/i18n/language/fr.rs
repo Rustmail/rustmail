@@ -337,38 +337,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             ),
     );
     dict.messages.insert(
-        "edit.not_found".to_string(),
-        DictionaryMessage::new("❌ Message à modifier non trouvé.")
-            .with_description("Impossible de trouver le message original à modifier. Assurez-vous que le numéro est correct et que vous êtes l'auteur du message."),
-    );
-    dict.messages.insert(
-        "edit.invalid_id_thread".to_string(),
-        DictionaryMessage::new("❌ ID de message invalide pour le thread.")
-            .with_description("L'ID du message dans le salon est invalide ou corrompu."),
-    );
-    dict.messages.insert(
-        "edit.edit_failed_thread".to_string(),
-        DictionaryMessage::new("❌ Échec de la modification du message dans le thread.")
-            .with_description(
-                "Le rustmail n'a pas pu modifier le message dans le salon du thread.",
-            ),
-    );
-    dict.messages.insert(
-        "edit.invalid_id_dm".to_string(),
-        DictionaryMessage::new("❌ ID de message invalide pour le DM.")
-            .with_description("L'ID du message en message privé est invalide ou corrompu."),
-    );
-    dict.messages.insert(
-        "edit.dm_access_failed".to_string(),
-        DictionaryMessage::new("❌ Impossible d'accéder aux DMs de l'utilisateur.")
-            .with_description("Le rustmail n'a pas pu envoyer de message privé à l'utilisateur. Il a peut-être bloqué le rustmail ou désactivé ses DMs."),
-    );
-    dict.messages.insert(
-        "edit.edit_failed_dm".to_string(),
-        DictionaryMessage::new("❌ Échec de la modification du message en DM.")
-            .with_description("Le rustmail n'a pas pu modifier le message en message privé."),
-    );
-    dict.messages.insert(
         "permission.insufficient_permissions".to_string(),
         DictionaryMessage::new("Permissions insuffisantes")
             .with_description("Vous n'avez pas les permissions nécessaires pour cette action"),

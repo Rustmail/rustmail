@@ -140,16 +140,6 @@ pub fn load_config(path: &str) -> Option<Config> {
         return None;
     }
 
-    if !config_response
-        .language
-        .is_language_supported(config_response.language.get_default_language())
-    {
-        eprintln!(
-            "Warning: Default language '{}' is not in supported languages list",
-            config_response.language.default_language
-        );
-    }
-
     if let Err(e) = bot.validate_logs_config() {
         eprintln!("Invalid logs configuration: {}", e);
         return None;
@@ -160,10 +150,17 @@ pub fn load_config(path: &str) -> Option<Config> {
         return None;
     }
 
-    let default_lang = config_response.language.get_default_language();
-    let fallback_lang = config_response.language.get_fallback_language();
+    let default_language = config_response
+        .language
+        .default_language
+        .parse()
+        .unwrap_or_else(|unavailable: String| {
+            eprintln!("Warning: {unavailable}. Rustmail starts in English.");
+            Language::English
+        });
+    config_response.language.default_language = default_language.code().to_string();
     let error_handler = Arc::new(
-        ErrorHandler::with_languages(default_lang, fallback_lang)
+        ErrorHandler::with_language(default_language)
             .with_command_prefix(&config_response.command.prefix),
     );
 
@@ -203,15 +200,7 @@ pub fn validate_config(config: &Config) -> Result<(), String> {
         return Err("Update check interval must be at least 1 hour".to_string());
     }
 
-    if !config
-        .language
-        .is_language_supported(config.language.get_default_language())
-    {
-        return Err(format!(
-            "Default language '{}' is not in supported languages list",
-            config.language.default_language
-        ));
-    }
+    config.language.default_language.parse::<Language>()?;
 
     Ok(())
 }
@@ -255,29 +244,11 @@ pub async fn save_config_with_backup(config: &Config, path: &str) -> Result<(), 
 
 pub trait LanguageConfigExt {
     fn get_default_language(&self) -> Language;
-    fn get_fallback_language(&self) -> Language;
-    fn get_supported_languages(&self) -> Vec<Language>;
-    fn is_language_supported(&self, language: Language) -> bool;
 }
 
 impl LanguageConfigExt for LanguageConfig {
     fn get_default_language(&self) -> Language {
-        Language::from_str(&self.default_language).unwrap_or(Language::English)
-    }
-
-    fn get_fallback_language(&self) -> Language {
-        Language::from_str(&self.fallback_language).unwrap_or(Language::English)
-    }
-
-    fn get_supported_languages(&self) -> Vec<Language> {
-        self.supported_languages
-            .iter()
-            .filter_map(|s| Language::from_str(s))
-            .collect()
-    }
-
-    fn is_language_supported(&self, language: Language) -> bool {
-        self.get_supported_languages().contains(&language)
+        self.default_language.parse().unwrap_or_default()
     }
 }
 
@@ -362,8 +333,6 @@ auto_archive_duration = 1440
 
 [language]
 default_language = "en"
-fallback_language = "en"
-supported_languages = ["en"]
 
 [error_handling]
 show_detailed_errors = true
@@ -425,11 +394,22 @@ show_log_on_delete = true
 
     impl ConfigFile {
         fn create() -> Self {
+            Self::containing(CONFIG_WITHOUT_UPDATES)
+        }
+
+        fn with_default_language(name: &str) -> Self {
+            Self::containing(&CONFIG_WITHOUT_UPDATES.replace(
+                r#"default_language = "en""#,
+                &format!(r#"default_language = "{name}""#),
+            ))
+        }
+
+        fn containing(content: &str) -> Self {
             let path = std::env::temp_dir()
                 .join(format!("rustmail-test-{}.toml", uuid::Uuid::new_v4()))
                 .display()
                 .to_string();
-            fs::write(&path, CONFIG_WITHOUT_UPDATES).expect("write test configuration");
+            fs::write(&path, content).expect("write test configuration");
             Self { path }
         }
 
@@ -507,5 +487,53 @@ show_log_on_delete = true
         assert_eq!(saved.token, "");
         assert_eq!(saved.client_secret, "");
         assert_eq!(saved.client_id, 99);
+    }
+
+    fn language_started_with(name: &str) -> Language {
+        let file = ConfigFile::with_default_language(name);
+        let config = load_config(&file.path).expect("load test configuration");
+        config.language.get_default_language()
+    }
+
+    #[test]
+    fn a_file_with_the_removed_language_settings_still_loads() {
+        let file = ConfigFile::containing(&CONFIG_WITHOUT_UPDATES.replace(
+            "[language]",
+            "[language]\nfallback_language = \"de\"\nsupported_languages = [\"en\", \"es\"]",
+        ));
+
+        assert!(load_config(&file.path).is_some());
+    }
+
+    #[test]
+    fn the_loaded_language_is_the_code_of_the_one_in_use() {
+        let code_for = |name| {
+            let file = ConfigFile::with_default_language(name);
+            let config = load_config(&file.path).expect("load test configuration");
+            config.language.default_language
+        };
+
+        assert_eq!(code_for("Français"), "fr");
+        assert_eq!(code_for("es"), "en");
+    }
+
+    #[test]
+    fn a_language_that_is_not_offered_is_named_with_the_ones_that_are() {
+        assert_eq!(
+            "es".parse::<Language>(),
+            Err("Language 'es' is not available, use one of: en, fr".to_string())
+        );
+    }
+
+    #[test]
+    fn the_server_starts_in_its_default_language_when_it_is_offered() {
+        assert_eq!(language_started_with("en"), Language::English);
+        assert_eq!(language_started_with("fr"), Language::French);
+    }
+
+    #[test]
+    fn a_default_language_that_is_not_offered_starts_in_english() {
+        assert_eq!(language_started_with("es"), Language::English);
+        assert_eq!(language_started_with("klingon"), Language::English);
     }
 }

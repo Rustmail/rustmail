@@ -47,7 +47,6 @@ pub struct SaveConfigRequest {
     pub close_on_leave: bool,
     pub auto_archive_duration: u16,
     pub default_language: String,
-    pub fallback_language: String,
     pub timezone: String,
     #[serde(default = "default_check_updates")]
     pub check_updates: bool,
@@ -166,9 +165,7 @@ pub async fn handle_setup_save(
             inactivity_timeout: 0,
         },
         language: LanguageConfig {
-            default_language: payload.default_language.clone(),
-            fallback_language: payload.fallback_language,
-            supported_languages: vec![payload.default_language],
+            default_language: payload.default_language,
         },
         error_handling: ErrorHandlingConfig::default(),
         notifications: NotificationsConfig::default(),

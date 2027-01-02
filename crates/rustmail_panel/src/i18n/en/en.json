@@ -163,12 +163,7 @@
         "create_by_channel_help": "Staff can start a ticket from the inbox category"
       },
       "languages": {
-        "default": "Default language",
-        "fallback": "Fallback language",
-        "supported": "Supported languages",
-        "supported_placeholder": "en, fr, es, de",
-        "fallback_help": "Used when a message has no translation",
-        "supported_help": "Comma-separated language codes"
+        "default": "Default language"
       },
       "notifications": {
         "success_edit": "Message edited",

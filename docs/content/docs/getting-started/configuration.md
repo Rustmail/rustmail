@@ -23,7 +23,7 @@ Open that URL in your browser. The wizard walks you through:
 2. **Server mode & guilds** - Single or dual-server mode, with guild IDs validated as you type
 3. **Thread settings** - Inbox category, message colors, and other ticket behavior
 4. **Web panel** - OAuth2 client ID/secret and redirect URL, if you want the admin panel enabled
-5. **Language** - Default and fallback language
+5. **Language** - Language of the bot on Discord
 6. **Review** - A summary of all settings before saving
 
 Once you confirm, the wizard writes `config.toml` (keeping a backup of any previous file) and restarts the bot in
@@ -300,11 +300,10 @@ itself.
 ```toml
 [language]
 default_language = "en"
-fallback_language = "en"
-supported_languages = ["en", "fr", "es", "de"]
 ```
 
-Available language codes: `en`, `fr`, `es`, `de`, `it`, `pt`, `ru`, `zh`, `ja`, `ko`
+The bot writes to staff and users in this language. Available languages: `en` (English) and `fr` (French). With any other
+value, the bot starts in English and prints a warning.
 
 ---
 
@@ -349,8 +348,6 @@ create_ticket_by_create_channel = false
 
 [language]
 default_language = "en"
-fallback_language = "en"
-supported_languages = ["en", "fr"]
 
 [notifications]
 show_success_on_edit = false

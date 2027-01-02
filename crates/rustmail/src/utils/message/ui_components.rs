@@ -16,6 +16,10 @@ impl ModalBuilder {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "its callers move to Texts by #657"
+    )]
     pub fn short_input(
         mut self,
         custom_id: impl Into<String>,
@@ -32,6 +36,7 @@ impl ModalBuilder {
         self
     }
 
+    #[expect(clippy::disallowed_methods, reason = "never called, to remove in #657")]
     pub fn _paragraph_input(
         mut self,
         custom_id: impl Into<String>,
@@ -48,6 +53,10 @@ impl ModalBuilder {
         self
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "its callers move to Texts by #657"
+    )]
     pub fn build(self) -> CreateModal {
         CreateModal::new(self.id, self.title).components(self.inputs)
     }
@@ -66,6 +75,7 @@ impl _ButtonsBuilder {
         }
     }
 
+    #[expect(clippy::disallowed_methods, reason = "never called, to remove in #657")]
     pub fn _primary(mut self, custom_id: impl Into<String>, label: impl Into<String>) -> Self {
         self.current.push(
             CreateButton::new(custom_id)
@@ -75,6 +85,7 @@ impl _ButtonsBuilder {
         self
     }
 
+    #[expect(clippy::disallowed_methods, reason = "never called, to remove in #657")]
     pub fn _secondary(mut self, custom_id: impl Into<String>, label: impl Into<String>) -> Self {
         self.current.push(
             CreateButton::new(custom_id)
@@ -84,6 +95,7 @@ impl _ButtonsBuilder {
         self
     }
 
+    #[expect(clippy::disallowed_methods, reason = "never called, to remove in #657")]
     pub fn _success(mut self, custom_id: impl Into<String>, label: impl Into<String>) -> Self {
         self.current.push(
             CreateButton::new(custom_id)
@@ -93,6 +105,7 @@ impl _ButtonsBuilder {
         self
     }
 
+    #[expect(clippy::disallowed_methods, reason = "never called, to remove in #657")]
     pub fn _danger(mut self, custom_id: impl Into<String>, label: impl Into<String>) -> Self {
         self.current.push(
             CreateButton::new(custom_id)
@@ -102,6 +115,7 @@ impl _ButtonsBuilder {
         self
     }
 
+    #[expect(clippy::disallowed_methods, reason = "never called, to remove in #657")]
     pub fn _link(mut self, url: impl Into<String>, label: impl Into<String>) -> Self {
         self.current.push(CreateButton::new_link(url).label(label));
         self

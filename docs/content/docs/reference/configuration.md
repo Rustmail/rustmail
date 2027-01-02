@@ -172,27 +172,19 @@ staff_guild_id = 987654321098765432
 [language]
 ```
 
-| Option                | Type     | Required | Default        | Description                       |
-|-----------------------|----------|----------|----------------|-----------------------------------|
-| `default_language`    | string   | Yes      | `"en"`         | Default language code             |
-| `fallback_language`   | string   | Yes      | `"en"`         | Fallback when translation missing |
-| `supported_languages` | [string] | Yes      | `["en", "fr"]` | Available languages               |
+| Option             | Type   | Required | Default | Description                                         |
+|--------------------|--------|----------|---------|-----------------------------------------------------|
+| `default_language` | string | Yes      | `"en"`  | Language of the messages the bot writes on Discord  |
 
 ### Available Language Codes
 
-| Code | Language   |
-|------|------------|
-| `en` | English    |
-| `fr` | French     |
-| `es` | Spanish    |
-| `de` | German     |
-| `it` | Italian    |
-| `pt` | Portuguese |
-| `nl` | Dutch      |
-| `ru` | Russian    |
-| `zh` | Chinese    |
-| `ja` | Japanese   |
-| `ko` | Korean     |
+| Code | Language |
+|------|----------|
+| `en` | English  |
+| `fr` | French   |
+
+With any other value, the bot starts in English and prints a warning. `fallback_language` and `supported_languages` no
+longer exist: a file that still contains them keeps loading, and they are ignored.
 
 ---
 
@@ -333,8 +325,6 @@ inactivity_timeout = 0
 
 [language]
 default_language = "en"
-fallback_language = "en"
-supported_languages = ["en", "fr", "es", "de"]
 
 [notifications]
 show_success_on_edit = false

@@ -162,12 +162,7 @@
         "create_by_channel_help": "Le staff peut lancer un ticket depuis la catégorie de réception"
       },
       "languages": {
-        "default": "Langue par défaut",
-        "fallback": "Langue de secours",
-        "supported": "Langues prises en charge",
-        "supported_placeholder": "en, fr, es, de",
-        "fallback_help": "Utilisée quand un message n'a pas de traduction",
-        "supported_help": "Codes de langue séparés par des virgules"
+        "default": "Langue par défaut"
       },
       "notifications": {
         "success_edit": "Message modifié",

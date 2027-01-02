@@ -418,7 +418,7 @@ mod tests {
     #[tokio::test]
     async fn an_undelivered_message_is_told_in_the_language_of_the_server() {
         let mut bot = Bot::start().await;
-        let french = ErrorHandler::with_languages(Language::French, Language::English);
+        let french = ErrorHandler::with_language(Language::French);
         bot.config.error_handler = Some(Arc::new(french));
         let user_id = bot.discord.add_member(&[]);
         let ticket = bot.open_ticket_with(user_id).await;

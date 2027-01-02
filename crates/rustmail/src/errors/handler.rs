@@ -28,15 +28,10 @@ impl ErrorHandler {
         }
     }
 
-    pub fn with_languages(default_language: Language, fallback_language: Language) -> Self {
+    pub fn with_language(default_language: Language) -> Self {
         Self {
-            dictionary_manager: Arc::new(RwLock::new(DictionaryManager::with_fallback_language(
-                fallback_language,
-            ))),
-            user_languages: Arc::new(RwLock::new(HashMap::new())),
-            guild_languages: Arc::new(RwLock::new(HashMap::new())),
             default_language,
-            command_prefix: String::new(),
+            ..Self::new()
         }
     }
 
@@ -164,6 +159,10 @@ impl ErrorHandler {
             .await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "errors become Notices from #651 on"
+    )]
     async fn create_error_embed(&self, formatted_error: &FormattedError) -> CreateEmbed {
         let color = match formatted_error.severity {
             ErrorSeverity::High => Colour::RED,

@@ -1,9 +1,9 @@
 use crate::components::ui::{Notice, NoticeTone};
 use crate::components::wizard::auth::authed_post;
 use crate::components::wizard::parts::StepNav;
-use crate::components::wizard::step5_language::LOCALES;
 use crate::components::wizard::types::WizardData;
 use crate::i18n::yew::use_translation;
+use crate::utils::bot_language::BOT_LANGUAGES;
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
@@ -91,8 +91,7 @@ pub fn step6_review(props: &Step6Props) -> Html {
                     "create_ticket_by_create_channel": data.create_ticket_by_create_channel,
                     "close_on_leave": data.close_on_leave,
                     "auto_archive_duration": data.auto_archive_duration,
-                    "default_language": data.locale.clone(),
-                    "fallback_language": data.locale,
+                    "default_language": data.locale,
                     "timezone": data.timezone,
                     "check_updates": data.check_updates,
                 });
@@ -143,7 +142,7 @@ pub fn step6_review(props: &Step6Props) -> Html {
     } else {
         i18n.t("wizard.steps.step6.single_server")
     };
-    let language = LOCALES
+    let language = BOT_LANGUAGES
         .iter()
         .find(|(code, _)| *code == data.locale)
         .map(|(_, name)| name.to_string())

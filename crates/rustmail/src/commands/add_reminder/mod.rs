@@ -35,6 +35,10 @@ impl Command for AddReminderCommand {
         get_translated_message(config, "help.add_reminder", None, None, None, None).await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "command descriptions become Texts in #656"
+    )]
     async fn slash_definitions(&self, config: &Config) -> Vec<CreateCommand> {
         let translate =
             async |key| get_translated_message(config, key, None, None, None, None).await;

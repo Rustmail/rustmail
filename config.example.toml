@@ -42,13 +42,6 @@ inactivity_timeout = 0
 
 [language]
 default_language = "en"
-fallback_language = "en"
-supported_languages = [
-    "en",
-    "fr",
-    "es",
-    "de",
-]
 
 [error_handling]
 show_detailed_errors = false

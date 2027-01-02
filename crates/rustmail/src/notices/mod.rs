@@ -1,0 +1,48 @@
+use crate::prelude::i18n::*;
+use serenity::all::ButtonStyle;
+
+mod look;
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Debug, Clone)]
+pub enum Notice {
+    Confirmation {
+        headline: Text,
+        details: Vec<Text>,
+    },
+    Information {
+        headline: Text,
+        details: Vec<Text>,
+        list: Vec<Text>,
+        buttons: Vec<NoticeButton>,
+    },
+    Warning {
+        headline: Text,
+        details: Vec<Text>,
+        buttons: Vec<NoticeButton>,
+    },
+    UsageError {
+        headline: Text,
+        expected: Text,
+        usage: String,
+        example: String,
+    },
+    Refusal {
+        headline: Text,
+        details: Vec<Text>,
+    },
+    UnexpectedError {
+        headline: Text,
+        details: Vec<Text>,
+        reference_code: String,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct NoticeButton {
+    pub custom_id: String,
+    pub label: Text,
+    pub style: ButtonStyle,
+}
