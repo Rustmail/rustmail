@@ -325,6 +325,10 @@ pub fn write(text: &Text) -> String {
         Text::MessageDidNotReachTheTeam => {
             "Votre message n'est pas parvenu à l'équipe.".to_string()
         }
+        Text::SendItAgainOrGiveCode => {
+            "Renvoyez-le dans quelques minutes. Si cela se reproduit, donnez ce code à l'équipe."
+                .to_string()
+        }
         Text::OnlyMembersCanOpenATicket => {
             "Seuls les membres du serveur peuvent ouvrir un ticket.".to_string()
         }

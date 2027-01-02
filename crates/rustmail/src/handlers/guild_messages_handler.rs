@@ -3,6 +3,7 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::modules::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use serenity::all::{GuildId, MessageId, UserId};
 use serenity::{
@@ -42,7 +43,7 @@ async fn manage_incoming_message(
     ctx: &Context,
     msg: &Message,
     config: &Config,
-) -> ModmailResult<()> {
+) -> Result<(), Undelivered> {
     if msg.author.bot {
         return Ok(());
     }
@@ -102,6 +103,9 @@ async fn manage_incoming_message(
             drop(guard);
             return Ok(());
         }
+        if !is_community_member(ctx, config, msg.author.id).await? {
+            return Err(Undelivered::OutsideTheCommunity);
+        }
         create_channel(ctx, msg, config).await?;
     }
 
@@ -128,9 +132,8 @@ impl EventHandler for GuildMessagesHandler {
                 return;
             }
 
-            if let Err(error) = manage_incoming_message(&ctx, &msg, &self.config).await {
-                eprintln!("Failed to forward a DM to its ticket: {error}");
-                tell_user_message_not_delivered(&ctx, &self.config, msg.author.id).await;
+            if let Err(undelivered) = manage_incoming_message(&ctx, &msg, &self.config).await {
+                reply_to(&ctx.http, &self.config, &msg, &undelivered.notice()).await;
             }
             return;
         }
@@ -397,9 +400,8 @@ impl EventHandler for GuildMessagesHandler {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::prelude::i18n::*;
     use crate::test_support::*;
+    use serde_json::json;
 
     #[tokio::test]
     async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {
@@ -408,17 +410,24 @@ mod tests {
         let ticket = bot.open_ticket_with(user_id).await;
         bot.discord.delete_channel(ticket);
 
-        bot.receive_dm(user_id, "hello").await;
+        let lost = bot.receive_dm(user_id, "hello").await;
 
         assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
+        let notice = &bot.messages_sent_to(user_id)[0];
+        assert_eq!(
+            notice["message_reference"]["message_id"],
+            json!(lost.to_string())
+        );
+        let footer = notice["embeds"][0]["footer"]["text"].as_str();
+        let code = footer.and_then(|footer| footer.strip_prefix("Code "));
+        assert_eq!(code.map(str::len), Some(5));
         bot.db.cleanup().await;
     }
 
     #[tokio::test]
     async fn an_undelivered_message_is_told_in_the_language_of_the_server() {
         let mut bot = Bot::start().await;
-        let french = ErrorHandler::with_language(Language::French);
-        bot.config.error_handler = Some(Arc::new(french));
+        bot.config.language.default_language = "fr".to_string();
         let user_id = bot.discord.add_member(&[]);
         let ticket = bot.open_ticket_with(user_id).await;
         bot.discord.delete_channel(ticket);
@@ -427,7 +436,9 @@ mod tests {
 
         assert_eq!(
             bot.texts_sent_to(user_id),
-            ["Votre message n'est pas parvenu à l'équipe. Vous pouvez le renvoyer."]
+            [
+                "**❌ Votre message n'est pas parvenu à l'équipe.**\nRenvoyez-le dans quelques minutes. Si cela se reproduit, donnez ce code à l'équipe."
+            ]
         );
         bot.db.cleanup().await;
     }

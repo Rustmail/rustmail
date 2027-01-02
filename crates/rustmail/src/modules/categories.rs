@@ -3,6 +3,7 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use chrono::Utc;
 use serenity::all::{
@@ -176,11 +177,7 @@ pub fn schedule_category_timeout(ctx: &Context, config: &Config, user_id: i64, e
         };
         if let Some(pending) = found_or_logged(get_pending_selection(user_id, pool).await) {
             if pending.expires_at <= Utc::now().timestamp() {
-                if let Err(e) =
-                    finalize_with_category(&ctx_clone, &config_clone, user_id, None).await
-                {
-                    eprintln!("Failed to finalize expired selection: {e:?}");
-                }
+                finalize_with_category(&ctx_clone, &config_clone, user_id, None).await;
             } else {
                 schedule_category_timeout(&ctx_clone, &config_clone, user_id, pending.expires_at);
             }
@@ -193,21 +190,21 @@ pub async fn finalize_with_category(
     config: &Config,
     user_id: i64,
     category_id: Option<&str>,
-) -> ModmailResult<()> {
-    let pool = match &config.db_pool {
-        Some(p) => p,
-        None => return Ok(()),
+) {
+    let Some(pool) = &config.db_pool else {
+        return;
     };
 
     let user_mutex = get_thread_lock(config, user_id as u64);
     let _guard = user_mutex.lock().await;
 
     let delivery = open_ticket_with_waiting_messages(ctx, config, pool, user_id, category_id).await;
-    let cleared = delete_pending_selection(user_id, pool).await;
-    if delivery.is_err() {
-        tell_user_message_not_delivered(ctx, config, UserId::new(user_id as u64)).await;
+    ok_or_logged(delete_pending_selection(user_id, pool).await);
+    if let Err(error) = delivery {
+        let notice = Undelivered::from(error).notice();
+        let user = UserId::new(user_id as u64);
+        ok_or_logged(send_to_user(&ctx.http, config, user, &notice).await);
     }
-    delivery.and(cleared.map(drop))
 }
 
 async fn open_ticket_with_waiting_messages(
@@ -300,10 +297,10 @@ pub async fn handle_category_component_interaction(
     ctx: &Context,
     config: &Config,
     interaction: &ComponentInteraction,
-) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+) -> bool {
     let custom_id = &interaction.data.custom_id;
     if !custom_id.starts_with("category:") {
-        return Ok(false);
+        return false;
     }
 
     let _ = interaction
@@ -322,11 +319,11 @@ pub async fn handle_category_component_interaction(
     } else if let Some(rest) = custom_id.strip_prefix("category:pick:") {
         Some(rest.to_string())
     } else {
-        return Ok(true);
+        return true;
     };
 
-    finalize_with_category(ctx, config, user_id, category_id.as_deref()).await?;
-    Ok(true)
+    finalize_with_category(ctx, config, user_id, category_id.as_deref()).await;
+    true
 }
 
 #[expect(clippy::disallowed_methods, reason = "pings roles without any text")]
@@ -376,9 +373,7 @@ pub async fn hydrate_pending_category_selections(ctx: &Context, config: &Config)
     };
     for pending in list {
         if pending.expires_at <= Utc::now().timestamp() {
-            if let Err(e) = finalize_with_category(ctx, config, pending.user_id, None).await {
-                eprintln!("Failed to hydrate-finalize pending selection: {e:?}");
-            }
+            finalize_with_category(ctx, config, pending.user_id, None).await;
         } else {
             schedule_category_timeout(ctx, config, pending.user_id, pending.expires_at);
         }

@@ -290,6 +290,7 @@ pub enum Text {
     DiscordCategoryIsFull,
     ChooseAnotherOrFreeUpSpace,
     MessageDidNotReachTheTeam,
+    SendItAgainOrGiveCode,
     OnlyMembersCanOpenATicket,
     TakesThisTicket,
     ReleasesThisTicket,

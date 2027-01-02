@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 pub const WELCOME: &str = "Welcome";
-pub const NOT_DELIVERED: &str = "Your message did not reach the team. You can send it again.";
+pub const NOT_DELIVERED: &str = "**❌ Your message did not reach the team.**\nSend it again in a few minutes. If it happens again, give this code to the team.";
 
 pub struct Bot {
     pub discord: FakeDiscord,
@@ -97,9 +97,10 @@ impl Bot {
         discord_category
     }
 
-    pub async fn receive_dm(&self, user_id: u64, content: &str) {
+    pub async fn receive_dm(&self, user_id: u64, content: &str) -> u64 {
         let dm = self.discord.write_dm_from(user_id, content);
-        let dm = serde_json::from_value(dm).expect("direct message");
+        let dm: Message = serde_json::from_value(dm).expect("direct message");
+        let dm_id = dm.id.get();
         let handler = GuildMessagesHandler::new(
             &self.config,
             Arc::new(CommandRegistry::with_disabled(&[])),
@@ -107,6 +108,7 @@ impl Bot {
         );
         let ctx = event_context(self.discord.http.clone()).await;
         handler.message(ctx, dm).await;
+        dm_id
     }
 
     pub async fn receive_text_command(&self, channel_id: ChannelId, content: &str) -> u64 {
@@ -241,6 +243,11 @@ impl Bot {
                 text.as_str().expect("embed description").to_string()
             })
             .collect()
+    }
+
+    pub fn messages_sent_to(&self, user_id: u64) -> Vec<Value> {
+        let dm_channel = self.discord.dm_channel_with(user_id);
+        self.discord.written_messages_in(dm_channel)
     }
 
     pub fn texts_sent_to(&self, user_id: u64) -> Vec<String> {

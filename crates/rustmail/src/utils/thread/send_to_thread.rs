@@ -104,10 +104,7 @@ pub async fn send_to_thread(
 ) -> ModmailResult<Message> {
     let pool = match &config.db_pool {
         Some(pool) => pool,
-        None => {
-            eprintln!("Database pool is not set in config.");
-            return Err(ModmailError::Database(DatabaseError::ConnectionFailed));
-        }
+        None => return Err(database_connection_failed()),
     };
 
     if let Ok(user_left) = is_user_left(&channel_id.to_string(), pool).await
@@ -171,13 +168,7 @@ pub async fn send_to_thread(
         .add_attachments(attachments)
         .anonymous(is_anonymous);
 
-    let sent_msg = match builder.send_and_record(pool).await {
-        Ok(m) => m,
-        Err(e) => {
-            eprintln!("Failed to send message: {}", e);
-            return Err(e);
-        }
-    };
+    let sent_msg = builder.send_and_record(pool).await?;
 
     let user_id = msg.author.id.get() as i64;
     if let Ok(alerts) = get_staff_alerts_for_user(user_id, pool).await

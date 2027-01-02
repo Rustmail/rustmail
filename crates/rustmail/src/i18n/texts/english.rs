@@ -298,6 +298,10 @@ pub fn write(text: &Text) -> String {
             "Choose another one, or delete some of its channels.".to_string()
         }
         Text::MessageDidNotReachTheTeam => "Your message did not reach the team.".to_string(),
+        Text::SendItAgainOrGiveCode => {
+            "Send it again in a few minutes. If it happens again, give this code to the team."
+                .to_string()
+        }
         Text::OnlyMembersCanOpenATicket => {
             "Only members of the server can open a ticket.".to_string()
         }

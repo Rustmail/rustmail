@@ -73,13 +73,8 @@ impl InteractionHandler {
         ctx: &Context,
         click: &mut ComponentInteraction,
     ) -> ModmailResult<()> {
-        match handle_category_component_interaction(ctx, &self.config, click).await {
-            Ok(true) => return Ok(()),
-            Ok(false) => {}
-            Err(error) => {
-                eprintln!("category interaction error: {error}");
-                return Ok(());
-            }
+        if handle_category_component_interaction(ctx, &self.config, click).await {
+            return Ok(());
         }
         handle_feature_component_interaction(ctx, &self.config, click)
             .await
