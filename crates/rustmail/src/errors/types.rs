@@ -36,6 +36,7 @@ pub enum DatabaseError {
 #[derive(Debug, Clone)]
 pub enum DiscordError {
     ApiError(String),
+    InvalidUserId(String),
     UserNotFound,
     UserIsABot,
     CategoryFull,
@@ -101,7 +102,9 @@ pub enum ThreadError {
     UserNotInTheServer(String),
     UserStillInServer,
     NotAThreadChannel,
+    NotInTheInboxCategory,
     NotALeftoverChannel,
+    ActionInProgress,
     DiscordCategoryNotFound(String),
 }
 
@@ -156,6 +159,7 @@ impl fmt::Display for DiscordError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DiscordError::ApiError(msg) => write!(f, "Discord API error: {}", msg),
+            DiscordError::InvalidUserId(typed) => write!(f, "Not a user ID: {}", typed),
             DiscordError::UserNotFound => write!(f, "User not found"),
             DiscordError::UserIsABot => write!(f, "User is a bot"),
             DiscordError::CategoryFull => write!(f, "Discord category has too many channels"),
@@ -248,12 +252,16 @@ impl fmt::Display for ThreadError {
             ThreadError::UserNotInTheServer(_) => write!(f, "User has left the server"),
             ThreadError::UserStillInServer => write!(f, "User still in the server"),
             ThreadError::NotAThreadChannel => write!(f, "This channel is not a ticket channel"),
+            ThreadError::NotInTheInboxCategory => {
+                write!(f, "This channel is not in the inbox category")
+            }
             ThreadError::NotALeftoverChannel => {
                 write!(
                     f,
                     "This channel is neither a ticket nor in the inbox category"
                 )
             }
+            ThreadError::ActionInProgress => write!(f, "An action is already in progress"),
             ThreadError::DiscordCategoryNotFound(name) => {
                 write!(f, "Discord category not found: {}", name)
             }

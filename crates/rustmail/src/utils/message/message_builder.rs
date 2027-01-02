@@ -9,7 +9,7 @@ use serenity::all::{
     CreateEmbedAuthor, CreateEmbedFooter, CreateInteractionResponseFollowup, CreateMessage,
     EditMessage, Message, MessageId, RoleId, Timestamp, UserId,
 };
-use serenity::builder::{CreateActionRow, CreateInteractionResponseMessage};
+use serenity::builder::CreateActionRow;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -548,32 +548,6 @@ impl<'a> MessageBuilder<'a> {
         if let Some(components) = &self.components {
             message = message.components(components.clone());
         }
-
-        message
-    }
-
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "conversation messages and the owner's texts are not Notices"
-    )]
-    pub async fn build_interaction_message(&self) -> CreateInteractionResponseMessage {
-        let mut message = CreateInteractionResponseMessage::new();
-
-        if self.should_use_embed().await {
-            message = message.embed(self.build_embed().await);
-            message = message.content("");
-        } else {
-            let content = self.build_plain_message();
-            if !content.is_empty() {
-                message = message.content(content);
-            }
-        }
-
-        if let Some(components) = &self.components {
-            message = message.components(components.clone());
-        }
-
-        message = message.ephemeral(self.ephemeral);
 
         message
     }

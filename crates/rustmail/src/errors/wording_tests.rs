@@ -116,6 +116,18 @@ async fn refusals_about_the_state_of_a_ticket() {
     )
     .await;
     assert_says(
+        ThreadError::NotInTheInboxCategory,
+        "**🚫 This channel is not in the inbox category.**\nMove it there, then try again.",
+        "**🚫 Ce salon n'est pas dans la catégorie de réception.**\nDéplacez-le dans cette catégorie, puis réessayez.",
+    )
+    .await;
+    assert_says(
+        ThreadError::ActionInProgress,
+        "**🚫 Another action is already in progress here.**\nWait for it to finish, then try again.",
+        "**🚫 Une autre action est déjà en cours ici.**\nAttendez qu'elle se termine, puis réessayez.",
+    )
+    .await;
+    assert_says(
         ThreadError::UserStillInServer,
         "**🚫 The user of this ticket is still in the server.**\nClose the ticket with `!close` instead.",
         "**🚫 L'utilisateur de ce ticket est toujours sur le serveur.**\nFermez plutôt le ticket avec `!close`.",
@@ -177,6 +189,12 @@ async fn refusals_about_the_user_of_a_ticket() {
         ThreadError::UserNotInTheServer(lena()),
         "**🚫 lena left the server.**\nYou can still read this ticket, but nothing you send will reach them.",
         "**🚫 lena a quitté le serveur.**\nVous pouvez encore lire ce ticket, mais vos réponses n'arriveront plus.",
+    )
+    .await;
+    assert_says(
+        DiscordError::InvalidUserId(lena()),
+        "**🚫 `lena` is not a user ID.**\nA user ID is a long number. Discord lets you copy it once developer mode is on.",
+        "**🚫 `lena` n'est pas un identifiant d'utilisateur.**\nC'est un long nombre, que Discord permet de copier en mode développeur.",
     )
     .await;
     assert_says(

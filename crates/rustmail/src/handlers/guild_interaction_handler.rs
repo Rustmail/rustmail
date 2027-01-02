@@ -3,9 +3,12 @@ use crate::prelude::config::*;
 use crate::prelude::errors::*;
 use crate::prelude::features::*;
 use crate::prelude::modules::*;
+use crate::prelude::notices::*;
 use crate::prelude::types::*;
 use crate::prelude::utils::*;
-use serenity::all::{CommandInteraction, Context, EventHandler, Interaction};
+use serenity::all::{
+    CommandInteraction, ComponentInteraction, Context, EventHandler, Interaction, InteractionId,
+};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -32,6 +35,24 @@ impl InteractionHandler {
         }
     }
 
+    async fn answer_error(
+        &self,
+        ctx: &Context,
+        interaction_id: InteractionId,
+        interaction_token: &str,
+        error: &ModmailError,
+    ) {
+        let notice = interaction_error_notice(error, &self.config).await;
+        answer_privately(
+            &ctx.http,
+            &self.config,
+            interaction_id,
+            interaction_token,
+            &notice,
+        )
+        .await;
+    }
+
     async fn refuse(&self, ctx: &Context, command: CommandInteraction, refusal: ModmailError) {
         if let Err(error) = defer_response_ephemeral(ctx, &command).await {
             eprintln!("Failed to defer command {}: {error}", command.data.name);
@@ -41,51 +62,45 @@ impl InteractionHandler {
             .reply_error(&self.config, &refusal)
             .await;
     }
+
+    async fn handle_click(
+        &self,
+        ctx: &Context,
+        click: &mut ComponentInteraction,
+    ) -> ModmailResult<()> {
+        match handle_category_component_interaction(ctx, &self.config, click).await {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(error) => {
+                eprintln!("category interaction error: {error}");
+                return Ok(());
+            }
+        }
+        handle_feature_component_interaction(ctx, &self.config, click)
+            .await
+            .map_err(failed_to("run a feature"))?;
+        handle_thread_component_interaction(ctx, &self.config, click).await?;
+        handle_command_component_interaction(ctx, &self.config, click, self.pagination.clone())
+            .await
+            .map_err(failed_to("change page"))
+    }
 }
 
 #[async_trait::async_trait]
 impl EventHandler for InteractionHandler {
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
         match interaction {
-            Interaction::Component(mut comp) => {
-                match handle_category_component_interaction(&ctx, &self.config, &comp).await {
-                    Ok(true) => return,
-                    Ok(false) => {}
-                    Err(e) => {
-                        eprintln!("category interaction error: {e:?}");
-                        return;
-                    }
-                }
-                if handle_feature_component_interaction(&ctx, &self.config, &comp)
-                    .await
-                    .is_err()
-                {
-                    return;
-                }
-                if handle_thread_component_interaction(&ctx, &self.config, &mut comp)
-                    .await
-                    .is_err()
-                {
-                    return;
-                }
-                if handle_command_component_interaction(
-                    &ctx,
-                    &self.config,
-                    &mut comp,
-                    self.pagination.clone(),
-                )
-                .await
-                .is_err()
-                {
-                    return;
+            Interaction::Component(mut click) => {
+                if let Err(error) = self.handle_click(&ctx, &mut click).await {
+                    self.answer_error(&ctx, click.id, &click.token, &error)
+                        .await;
                 }
             }
-            Interaction::Modal(mut modal) => {
-                if handle_thread_modal_interaction(&ctx, &self.config, &mut modal)
-                    .await
-                    .is_err()
+            Interaction::Modal(mut form) => {
+                if let Err(error) =
+                    handle_thread_modal_interaction(&ctx, &self.config, &mut form).await
                 {
-                    return;
+                    self.answer_error(&ctx, form.id, &form.token, &error).await;
                 }
             }
             Interaction::Command(command) => {

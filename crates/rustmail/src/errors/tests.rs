@@ -1,4 +1,5 @@
 use crate::prelude::errors::*;
+use crate::prelude::utils::*;
 use crate::test_support::*;
 use serde_json::{Value, json};
 use serenity::all::HttpBuilder;
@@ -42,6 +43,7 @@ fn show_snippet(name: &str) -> Value {
 }
 
 const COMMAND_DID_NOT_FINISH: &str = "**❌ Something went wrong, and the command did not finish.**\nTry again. If it happens again, give this code to the person who runs the bot.";
+const REQUEST_DID_NOT_FINISH: &str = "**❌ Something went wrong, and your request did not finish.**\nTry again. If it happens again, give this code to the person who runs the bot.";
 
 const UNDER_MAINTENANCE: &str =
     "**🚫 The bot is under maintenance.**\nOnly bot admins can use it for now. Try again later.";
@@ -217,6 +219,67 @@ async fn a_text_command_is_refused_during_maintenance() {
         embeds(&bot.discord.written_messages_in(channel)),
         [refusal(UNDER_MAINTENANCE)]
     );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_form_filled_in_wrongly_is_refused_privately() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    let staff = bot.discord.owner_id;
+
+    bot.receive_form_in(
+        channel,
+        staff,
+        "thread:create",
+        "thread:create:user_id",
+        "lena",
+    )
+    .await;
+
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [refusal(
+            "**🚫 `lena` is not a user ID.**\nA user ID is a long number. Discord lets you copy it once developer mode is on."
+        )]
+    );
+    assert!(bot.discord.written_messages_in(channel).is_empty());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_button_clicked_while_another_action_runs_is_refused_privately() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    let staff = bot.discord.owner_id;
+    let running_action = get_thread_lock(&bot.config, channel.get());
+    let _running = running_action.lock().await;
+
+    bot.receive_click_in(channel, staff, "ticket:delete").await;
+
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [refusal(
+            "**🚫 Another action is already in progress here.**\nWait for it to finish, then try again."
+        )]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_unexpected_error_after_a_click_is_private() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    let staff = bot.discord.owner_id;
+
+    bot.receive_click_in(channel, staff, "ticket:dont_create")
+        .await;
+
+    let [answer] = &bot.discord.messages_only_visible_to(staff)[..] else {
+        panic!("one private answer expected");
+    };
+    assert_unexpected(answer, REQUEST_DID_NOT_FINISH);
+    assert!(bot.discord.written_messages_in(channel).is_empty());
     bot.db.cleanup().await;
 }
 

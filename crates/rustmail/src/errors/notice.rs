@@ -29,6 +29,10 @@ pub async fn command_error_notice(
     error_notice(error, surface, Text::CommandDidNotFinish, config).await
 }
 
+pub async fn interaction_error_notice(error: &ModmailError, config: &Config) -> Notice {
+    error_notice(error, &Surface::Slash, Text::RequestDidNotFinish, config).await
+}
+
 async fn error_notice(
     error: &ModmailError,
     surface: &Surface,
@@ -98,6 +102,12 @@ fn explain(error: &ModmailError, surface: &Surface) -> Explanation {
 
 fn explain_discord_error(error: &DiscordError) -> Explanation {
     match error {
+        DiscordError::InvalidUserId(typed) => refusal(
+            Text::NotAUserId {
+                typed: typed.clone(),
+            },
+            Text::WhereToFindAUserId,
+        ),
         DiscordError::UserNotFound => refusal(Text::NoUserWithThisId, Text::CheckTheUserId),
         DiscordError::UserIsABot => refusal(Text::NoTicketWithABot, Text::ChooseAPerson),
         DiscordError::CategoryFull => refusal(
@@ -123,9 +133,13 @@ fn explain_ticket_error(error: &ThreadError, surface: &Surface) -> Explanation {
             },
         ),
         ThreadError::NotAThreadChannel => refusal(Text::NotAnOpenTicket, Text::RunInAnOpenTicket),
+        ThreadError::NotInTheInboxCategory => {
+            refusal(Text::NotInInboxCategory, Text::MoveToInboxCategory)
+        }
         ThreadError::NotALeftoverChannel => {
             refusal(Text::NotATicket, Text::OnlyLeftoverChannelsAreDeleted)
         }
+        ThreadError::ActionInProgress => refusal(Text::ActionInProgress, Text::WaitThenTryAgain),
         ThreadError::DiscordCategoryNotFound(typed) => refusal(
             Text::NoDiscordCategoryMatches {
                 typed: typed.clone(),
