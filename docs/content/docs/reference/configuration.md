@@ -270,14 +270,16 @@ Behaviour:
 [error_handling]
 ```
 
-| Option                       | Type | Required | Default | Description                      |
-|------------------------------|------|----------|---------|----------------------------------|
-| `show_detailed_errors`       | bool | Yes      | `true`  | Show technical details in errors |
-| `log_errors`                 | bool | Yes      | `true`  | Log errors to console            |
-| `send_error_embeds`          | bool | Yes      | `true`  | Send errors as embeds            |
-| `auto_delete_error_messages` | bool | Yes      | `false` | Auto-delete error messages       |
-| `error_message_ttl`          | u64  | No       | -       | Seconds before error deletion    |
-| `display_errors`             | bool | No       | `true`  | Show errors to users             |
+| Option                       | Type | Required | Default | Description                                    |
+|------------------------------|------|----------|---------|------------------------------------------------|
+| `auto_delete_error_messages` | bool | Yes      | `false` | Delete the refusals that answer a text command |
+| `error_message_ttl`          | u64  | No       | `30`    | Seconds before a refusal is deleted            |
+
+Only the person who caused an error sees it. The answer to a slash command, a button or a form is private. The answer to a text command is a reply to that command, which `auto_delete_error_messages` can remove after a while.
+
+When something goes wrong in the bot itself, the error shows a short reference code and is never deleted automatically. The cause is not sent to Discord: look for that code in the terminal of the bot.
+
+`show_detailed_errors`, `log_errors`, `send_error_embeds` and `display_errors` no longer exist. A file that still has them loads normally.
 
 ---
 
@@ -344,12 +346,8 @@ hide_ticket_rename_logs = false
 embed_color = "ffb800"
 
 [error_handling]
-show_detailed_errors = false
-log_errors = true
-send_error_embeds = true
-auto_delete_error_messages = true
+auto_delete_error_messages = false
 error_message_ttl = 30
-display_errors = true
 
 [updates]
 enabled = true

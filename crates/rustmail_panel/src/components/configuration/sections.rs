@@ -535,23 +535,6 @@ pub fn error_handling_settings(props: &SectionProps) -> Html {
         <SectionCard section={SettingsSection::ErrorHandling}>
             <ToggleGrid>
                 <ToggleRow
-                    label={t("show_detailed")}
-                    help={t("show_detailed_help")}
-                    checked={errors.show_detailed_errors}
-                    onchange={edit(config, |cfg, value: bool| cfg.error_handling.show_detailed_errors = value)}
-                />
-                <ToggleRow
-                    label={t("log_errors")}
-                    help={t("log_errors_help")}
-                    checked={errors.log_errors}
-                    onchange={edit(config, |cfg, value: bool| cfg.error_handling.log_errors = value)}
-                />
-                <ToggleRow
-                    label={t("send_embeds")}
-                    checked={errors.send_error_embeds}
-                    onchange={edit(config, |cfg, value: bool| cfg.error_handling.send_error_embeds = value)}
-                />
-                <ToggleRow
                     label={t("auto_delete")}
                     help={t("auto_delete_help")}
                     checked={errors.auto_delete_error_messages}

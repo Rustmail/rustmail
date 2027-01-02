@@ -173,14 +173,9 @@
         "success_delete": "Message deleted"
       },
       "error_handling": {
-        "show_detailed": "Show detailed errors",
-        "log_errors": "Log errors",
-        "send_embeds": "Send errors as embeds",
         "auto_delete": "Delete error messages",
         "ttl": "Delete errors after",
-        "show_detailed_help": "Include the cause in the error message",
-        "log_errors_help": "Write errors to the bot log",
-        "auto_delete_help": "Remove them after the delay below"
+        "auto_delete_help": "Only refusals of text commands, after the delay below"
       },
       "logs": {
         "title": "Logs",

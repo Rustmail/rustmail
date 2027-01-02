@@ -332,11 +332,7 @@ auto_archive_duration = 1440
 default_language = "en"
 
 [error_handling]
-show_detailed_errors = true
-log_errors = true
-send_error_embeds = true
 auto_delete_error_messages = false
-display_errors = true
 
 [notifications]
 show_success_on_edit = true
@@ -497,6 +493,16 @@ show_log_on_delete = true
         let file = ConfigFile::containing(&CONFIG_WITHOUT_UPDATES.replace(
             "[language]",
             "[language]\nfallback_language = \"de\"\nsupported_languages = [\"en\", \"es\"]",
+        ));
+
+        assert!(load_config(&file.path).is_some());
+    }
+
+    #[test]
+    fn a_file_with_the_removed_error_settings_still_loads() {
+        let file = ConfigFile::containing(&CONFIG_WITHOUT_UPDATES.replace(
+            "[error_handling]",
+            "[error_handling]\nshow_detailed_errors = true\nlog_errors = true\nsend_error_embeds = true\ndisplay_errors = false",
         ));
 
         assert!(load_config(&file.path).is_some());

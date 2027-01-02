@@ -172,14 +172,9 @@
         "success_delete": "Message supprimé"
       },
       "error_handling": {
-        "show_detailed": "Afficher les erreurs détaillées",
-        "log_errors": "Journaliser les erreurs",
-        "send_embeds": "Envoyer les erreurs en embeds",
         "auto_delete": "Supprimer les messages d'erreur",
         "ttl": "Supprimer les erreurs après",
-        "show_detailed_help": "Inclure la cause dans le message d'erreur",
-        "log_errors_help": "Écrire les erreurs dans le journal du bot",
-        "auto_delete_help": "Les retirer après le délai ci-dessous"
+        "auto_delete_help": "Seulement les refus des commandes texte, après le délai ci-dessous"
       },
       "logs": {
         "title": "Logs",
