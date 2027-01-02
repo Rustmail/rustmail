@@ -1,6 +1,12 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use serenity::all::ChannelId;
+
+static CATEGORY: Argument =
+    Argument::in_words("category", Text::DiscordCategoryName, Text::ExampleCategory);
+
+pub static MOVE: Usage = Usage::new("move", &[Required(&CATEGORY)]);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MoveArgs {
@@ -10,7 +16,7 @@ pub enum MoveArgs {
 
 pub fn parse_move_text(args: &str) -> ModmailResult<MoveArgs> {
     if args.is_empty() {
-        return Err(ModmailError::Command(CommandError::MissingArguments));
+        return Err(MOVE.missing(&CATEGORY));
     }
     Ok(MoveArgs::Named(args.to_string()))
 }
@@ -19,7 +25,7 @@ pub fn parse_move_slash(options: &SlashOptions) -> ModmailResult<MoveArgs> {
     options
         .channel("category")
         .map(MoveArgs::Category)
-        .ok_or(ModmailError::Command(CommandError::MissingArguments))
+        .ok_or_else(|| MOVE.missing(&CATEGORY))
 }
 
 #[cfg(test)]

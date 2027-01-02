@@ -30,6 +30,10 @@ impl Command for LogsCommand {
         get_translated_message(config, "help.logs", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![LOGS.described(Text::ListsPastTickets)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

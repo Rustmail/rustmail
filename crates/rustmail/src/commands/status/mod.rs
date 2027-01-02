@@ -34,6 +34,10 @@ impl Command for StatusCommand {
         .await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![STATUS.described(Text::ChangesTheStatus)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

@@ -32,6 +32,10 @@ impl Command for BaninfoCommand {
         get_translated_message(config, "help.baninfo", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![BANINFO.described(Text::ShowsABannedUser)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

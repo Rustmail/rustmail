@@ -23,6 +23,10 @@ impl Command for AlertCommand {
         get_translated_message(config, "help.alert", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![ALERT.described(Text::AlertsYou)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

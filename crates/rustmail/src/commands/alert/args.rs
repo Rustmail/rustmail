@@ -1,5 +1,10 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
+
+static CANCEL: Argument = Argument::switch("cancel", "cancel", Text::CancelTheAlert);
+
+pub static ALERT: Usage = Usage::new("alert", &[OptionalInExample(&CANCEL)]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlertAction {
@@ -11,9 +16,12 @@ pub fn parse_alert_text(args: &str) -> ModmailResult<AlertAction> {
     match args.to_lowercase().as_str() {
         "" => Ok(AlertAction::Set),
         "cancel" | "c" => Ok(AlertAction::Cancel),
-        _ => Err(ModmailError::Command(CommandError::InvalidArguments(
-            args.to_string(),
-        ))),
+        _ => Err(ALERT.error(
+            Text::NotUnderstood {
+                typed: args.to_string(),
+            },
+            Text::NothingOr { keyword: "cancel" },
+        )),
     }
 }
 

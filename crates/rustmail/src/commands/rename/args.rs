@@ -1,5 +1,10 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
+
+static LABEL: Argument = Argument::in_words("label", Text::TicketLabel, Text::ExampleKeyword);
+
+pub static RENAME: Usage = Usage::new("rename", &[OptionalInExample(&LABEL)]);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenameArgs {

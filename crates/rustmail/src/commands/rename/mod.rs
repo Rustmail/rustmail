@@ -26,6 +26,10 @@ impl Command for RenameCommand {
         get_translated_message(config, "help.rename", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![RENAME.described(Text::LabelsThisTicket)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

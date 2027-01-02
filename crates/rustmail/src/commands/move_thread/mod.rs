@@ -32,6 +32,10 @@ impl Command for MoveCommand {
         get_translated_message(config, "help.move", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![MOVE.described(Text::MovesThisTicket)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

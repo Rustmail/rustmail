@@ -28,6 +28,10 @@ impl Command for EditCommand {
         get_translated_message(config, "help.edit", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![EDIT.described(Text::EditsAStaffReply)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

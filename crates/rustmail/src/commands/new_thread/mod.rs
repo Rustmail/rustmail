@@ -36,6 +36,10 @@ impl Command for NewThreadCommand {
         get_translated_message(config, "help.new_thread", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![NEW_THREAD.described(Text::OpensATicket)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"
