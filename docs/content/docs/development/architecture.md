@@ -176,7 +176,7 @@ A command implements the `Command` trait once for both surfaces (slash and text)
 - `parse_text` turns what follows the command name into a typed `Args`, and `parse_slash` does the same from `SlashOptions`. Both are pure and unit-tested.
 - `run(args, &Invocation, &Config)` holds the behaviour. It answers with `invocation.reply(...)` or `invocation.reply_translated(...)`, and reports problems by returning an error.
 - `name`, `aliases`, `surfaces` (both, slash only, text only), `ephemeral`, `community`, `slash_definitions` and `community_definitions` describe it.
-- `usages` describes how the command is typed: one `Usage` per form (one per subcommand), each with its arguments, what each one expects and an example. It is for display only and never parses anything.
+- `usages` describes how the command is typed: one `Usage` per form (one per subcommand), each with its arguments, what each one expects and an example. It is for display only: reading what was typed stays the work of the parsers.
 - Subcommands are read by `SlashOptions::subcommand()`, e.g. `["roles", "add"]` for `/category roles add`.
 
 The dispatchers (`handlers/guild_interaction_handler.rs`, `handlers/guild_messages_handler.rs`) own everything around `run`: the staff check, maintenance mode, deferring slash commands (ephemerally outside the staff guild), and answering errors on either surface. Commands never defer. The arguments of a slash command are read before the defer, so a usage error is private even where the answer would be public.

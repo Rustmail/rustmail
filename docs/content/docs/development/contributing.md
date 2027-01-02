@@ -102,7 +102,7 @@ let content = message.content.clone();
 ### New Commands
 
 1. Create a module in `crates/rustmail/src/commands/` and implement the `Command` trait (see `commands/close/`)
-2. Describe how it is typed in `args.rs`, with one `Usage` per form, and return them from `usages`: usage errors and the help are written from them
+2. Describe how it is typed in `args.rs`, with one `Usage` per form (in `mod.rs` for a command without arguments), and return them from `usages`: usage errors and the help are written from them
 3. Parse each surface into a typed `Args` in `args.rs`, with unit tests
 4. Register it in `register_all` (`commands/mod.rs`)
 5. Add to documentation

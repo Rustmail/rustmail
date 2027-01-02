@@ -394,7 +394,7 @@ Aliases: `!snippet`, `!s`
 
 **Parameters:**
 - `key` - Snippet name: letters, digits, `_` and `-`
-- `content` - Snippet text, up to 4000 bytes
+- `content` - Snippet text, up to 4000 characters
 
 ---
 
