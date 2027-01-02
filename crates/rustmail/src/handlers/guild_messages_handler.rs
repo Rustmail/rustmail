@@ -86,12 +86,12 @@ async fn manage_incoming_message(
                 .await;
         }
     } else {
+        if !is_community_member(ctx, config, msg.author.id).await? {
+            return Err(Undelivered::OutsideTheCommunity);
+        }
         if maybe_start_category_selection(ctx, config, msg).await {
             drop(guard);
             return Ok(());
-        }
-        if !is_community_member(ctx, config, msg.author.id).await? {
-            return Err(Undelivered::OutsideTheCommunity);
         }
         create_channel(ctx, msg, config).await?;
     }
@@ -500,6 +500,23 @@ mod tests {
             .await;
 
         assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_outside_the_server_is_refused_before_a_category_is_asked_for() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        let stranger = unique_id();
+
+        bot.receive_dm(stranger, "hello").await;
+
+        assert_eq!(
+            bot.texts_sent_to(stranger),
+            [
+                "**🚫 Your message did not reach the team.**\nOnly members of the server can open a ticket."
+            ]
+        );
         bot.db.cleanup().await;
     }
 
