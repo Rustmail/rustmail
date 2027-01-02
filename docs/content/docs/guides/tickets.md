@@ -283,7 +283,7 @@ Staff can manage categories using the `/category` or `!category` command:
 - `!category on` / `off` - Enable or disable the category prompt globally
 - `!category timeout <seconds>` - Change how long the bot waits for the user to make a choice before routing to the default inbox category.
 
-When the category prompt is enabled, the bot will hold the user's initial messages in a queue and present them with interactive buttons. Once a category is selected (or the timeout expires), all queued messages are forwarded to the newly created ticket channel. If the ticket can't be opened or a message can't be forwarded, the user is told that their message did not reach the team and that they can send it again.
+When the category prompt is enabled, the bot will hold the user's initial messages in a queue and present them with interactive buttons. Once a category is selected (or the timeout expires), all queued messages are forwarded to the newly created ticket channel. If the ticket can't be opened or a message can't be forwarded, the user is told once that their message [did not reach the team](#messages-that-are-not-delivered).
 
 ---
 
@@ -325,9 +325,25 @@ View the ticket's history and activity log.
 
 ---
 
+## Messages That Are Not Delivered
+
+When a message of a user does not reach the team, the bot answers it once in their direct messages, in the `default_language`:
+
+| Why | What the user can do |
+|-----|----------------------|
+| The bot is in maintenance mode | Send the message again later |
+| The user has no open ticket and is not in the community server | Join the server |
+| A file is over 8 MB | Send a smaller file, or a link to it |
+| The message only has a sticker, a poll or a forwarded message | Write some text |
+| Something went wrong, for example a file could not be downloaded | Send the message again in a few minutes |
+
+In the last case the user also gets a reference code. The cause is printed next to the same code in the terminal of the bot, and the user never sees it.
+
+---
+
 ## Message Recovery
 
-If the bot goes offline, users may send messages that aren't immediately processed. Rustmail automatically recovers these messages when restarting.
+If the bot goes offline, users may send messages that aren't immediately processed. Rustmail automatically recovers these messages, with their files, when restarting. Only messages of users who already have an open ticket can be recovered. A user whose message can't be recovered is [told so](#messages-that-are-not-delivered).
 
 Manual recovery:
 ```
