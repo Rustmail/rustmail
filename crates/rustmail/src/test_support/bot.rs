@@ -97,6 +97,11 @@ impl Bot {
         discord_category
     }
 
+    pub async fn reopen_database(&mut self) {
+        self.db.reopen().await;
+        self.config.db_pool = Some(self.db.pool.clone());
+    }
+
     pub async fn receive_dm(&self, user_id: u64, content: &str) -> u64 {
         self.receive_dm_with(user_id, json!({ "content": content }))
             .await

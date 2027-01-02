@@ -333,16 +333,41 @@ mod tests {
 
         bot.db.pool.close().await;
 
-        let told = async {
-            while bot.texts_sent_to(user_id).len() < 2 {
+        until(|| bot.texts_sent_to(user_id).len() == 2).await;
+        assert_eq!(bot.texts_sent_to(user_id)[1..], [NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_message_sent_again_after_a_database_failure_reaches_the_team() {
+        let mut bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        update_category_settings(true, 1, &bot.db.pool)
+            .await
+            .expect("short delay");
+        let user_id = bot.discord.add_member(&[]);
+        bot.receive_dm(user_id, "hello").await;
+        bot.db.pool.close().await;
+        until(|| bot.texts_sent_to(user_id).len() == 2).await;
+
+        bot.reopen_database().await;
+        bot.receive_dm(user_id, "hello again").await;
+
+        until(|| !bot.discord.channels_in(bot.inbox).is_empty()).await;
+        let ticket = bot.discord.channels_in(bot.inbox)[0];
+        until(|| bot.texts_in(ticket).contains(&"hello again".to_string())).await;
+        bot.db.cleanup().await;
+    }
+
+    async fn until(reached: impl Fn() -> bool) {
+        let wait = async {
+            while !reached() {
                 sleep(Duration::from_millis(20)).await;
             }
         };
-        timeout(Duration::from_secs(5), told)
+        timeout(Duration::from_secs(5), wait)
             .await
-            .expect("the User was told nothing");
-        assert_eq!(bot.texts_sent_to(user_id)[1..], [NOT_DELIVERED]);
-        bot.db.cleanup().await;
+            .expect("never happened");
     }
 
     #[tokio::test]

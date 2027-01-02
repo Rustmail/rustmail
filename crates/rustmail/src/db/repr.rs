@@ -1,3 +1,5 @@
+use serenity::all::MessageId;
+
 #[derive(Debug, Clone)]
 pub struct Thread {
     pub id: String,
@@ -46,6 +48,15 @@ pub struct PendingCategorySelection {
     pub started_at: i64,
     pub expires_at: i64,
     pub queued_msg_ids: Vec<String>,
+}
+
+impl PendingCategorySelection {
+    pub fn waiting_messages(&self) -> Vec<MessageId> {
+        let ids = self.queued_msg_ids.iter();
+        let mut oldest_first: Vec<MessageId> = ids.flat_map(|id| id.parse()).collect();
+        oldest_first.sort_unstable();
+        oldest_first
+    }
 }
 
 #[derive(Debug, Clone)]

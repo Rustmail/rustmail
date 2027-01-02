@@ -52,7 +52,7 @@ fn parse_emoji(raw: &str) -> Option<ReactionType> {
     trimmed.parse::<ReactionType>().ok()
 }
 
-pub async fn ask_for_a_category(
+pub async fn hold_until_a_category_is_chosen(
     ctx: &Context,
     config: &Config,
     pool: &SqlitePool,
@@ -67,8 +67,11 @@ pub async fn ask_for_a_category(
         return Ok(false);
     }
 
-    if get_pending_selection(user_id, pool).await?.is_some() {
+    if let Some(pending) = get_pending_selection(user_id, pool).await? {
         append_queued_message(user_id, &msg.id.to_string(), pool).await?;
+        if pending.expires_at <= Utc::now().timestamp() {
+            schedule_category_timeout(ctx, config, user_id, pending.expires_at);
+        }
         return Ok(true);
     }
 
@@ -136,7 +139,8 @@ pub fn schedule_category_timeout(ctx: &Context, config: &Config, user_id: i64, e
             Ok(Some(pending)) if pending.expires_at > Utc::now().timestamp() => {
                 schedule_category_timeout(&ctx_clone, &config_clone, user_id, pending.expires_at);
             }
-            Ok(Some(_)) | Err(_) => {
+            selection => {
+                ok_or_logged(selection);
                 finalize_with_category(&ctx_clone, &config_clone, user_id, None).await;
             }
         }
@@ -216,12 +220,7 @@ async fn open_ticket_with_waiting_messages(
 
     let dm_channel = ChannelId::new(pending.dm_channel_id.parse::<u64>().unwrap_or(0));
     let mut delivery = Ok(());
-    for message_id in pending
-        .queued_msg_ids
-        .iter()
-        .flat_map(|id| id.parse::<u64>())
-    {
-        let message_id = MessageId::new(message_id);
+    for message_id in pending.waiting_messages() {
         if let Err(e) =
             deliver_waiting_message(ctx, config, dm_channel, message_id, target_channel_id).await
         {
