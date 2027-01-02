@@ -37,6 +37,18 @@ impl Command for SnippetCommand {
         .await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![
+            SNIPPET_CREATE.described(Text::CreatesASnippet),
+            SNIPPET_LIST.described(Text::ListsSnippets),
+            SNIPPET_SHOW.described(Text::ShowsASnippet),
+            SNIPPET_EDIT.described(Text::EditsASnippet),
+            SNIPPET_DELETE.described(Text::DeletesASnippet),
+            SNIPPET_USE_ON_SLASH.described(Text::SendsASnippet),
+            SNIPPET_USE_ON_TEXT.described(Text::SendsASnippet),
+        ]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

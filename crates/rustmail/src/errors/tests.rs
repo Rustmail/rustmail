@@ -156,6 +156,28 @@ async fn a_usage_error_shows_how_to_write_the_text_command() {
 }
 
 #[tokio::test]
+async fn a_usage_error_follows_the_configured_prefix_and_language() {
+    let mut bot = Bot::start().await;
+    bot.config.command.prefix = "mm?".to_string();
+    bot.config.language.default_language = "fr".to_string();
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+
+    bot.receive_text_command(channel, "mm?snippet create refund")
+        .await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(channel)),
+        [usage_error_notice(
+            "**✏️ Il manque l'argument `content`.**\n\
+             Attendu : le texte du snippet, 4000 caractères au plus\n\
+             Utilisation : `mm?snippet create <key> <content>`\n\
+             Exemple : `mm?snippet create remboursement Votre remboursement est en route.`"
+        )]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_reply_without_text_or_file_is_a_usage_error_in_a_ticket() {
     let bot = Bot::start().await;
     let ticket = bot.open_ticket_with(unique_id()).await;

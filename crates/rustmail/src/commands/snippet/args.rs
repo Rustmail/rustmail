@@ -1,7 +1,28 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 
 pub const MAX_SNIPPET_LENGTH: usize = 4000;
+
+static KEY: Argument = Argument::in_words("key", Text::SnippetKey, Text::ExampleKeyword);
+static CONTENT: Argument = Argument::in_words(
+    "content",
+    Text::SnippetContent {
+        max: MAX_SNIPPET_LENGTH as u64,
+    },
+    Text::ExampleReply,
+);
+
+pub static SNIPPET_CREATE: Usage =
+    Usage::new("snippet create", &[Required(&KEY), Required(&CONTENT)]);
+pub static SNIPPET_LIST: Usage = Usage::new("snippet list", &[]);
+pub static SNIPPET_SHOW: Usage = Usage::new("snippet show", &[Required(&KEY)]);
+pub static SNIPPET_EDIT: Usage = Usage::new("snippet edit", &[Required(&KEY), Required(&CONTENT)]);
+pub static SNIPPET_DELETE: Usage = Usage::new("snippet delete", &[Required(&KEY)]);
+pub static SNIPPET_USE_ON_SLASH: Usage =
+    Usage::new("snippet use", &[Required(&KEY)]).only_on(Surfaces::SlashOnly);
+pub static SNIPPET_USE_ON_TEXT: Usage =
+    Usage::new("snippet", &[Required(&KEY)]).only_on(Surfaces::TextOnly);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SnippetArgs {
@@ -17,22 +38,17 @@ pub fn parse_snippet_text(args: &str) -> ModmailResult<SnippetArgs> {
     let (action, rest) = args.split_once(char::is_whitespace).unwrap_or((args, ""));
     let rest = rest.trim();
     let (key, content) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-    let content = content.trim();
 
     match action {
-        "" => Err(usage("snippet.text_usage")),
+        "" => Err(SNIPPET_USE_ON_TEXT.missing(&KEY)),
         "list" => Ok(SnippetArgs::List),
-        "create" if key.is_empty() || content.is_empty() => Err(usage("snippet.text_create_usage")),
         "create" => new_snippet(key, content),
-        "edit" if key.is_empty() || content.is_empty() => Err(usage("snippet.text_edit_usage")),
         "edit" => edited_snippet(key, content),
-        "show" if rest.is_empty() => Err(usage("snippet.text_show_usage")),
         "show" => Ok(SnippetArgs::Show {
-            key: rest.to_string(),
+            key: SNIPPET_SHOW.given(rest, &KEY)?,
         }),
-        "delete" if rest.is_empty() => Err(usage("snippet.text_delete_usage")),
         "delete" => Ok(SnippetArgs::Delete {
-            key: rest.to_string(),
+            key: SNIPPET_DELETE.given(rest, &KEY)?,
         }),
         key => Ok(SnippetArgs::Use {
             key: key.to_string(),
@@ -41,73 +57,57 @@ pub fn parse_snippet_text(args: &str) -> ModmailResult<SnippetArgs> {
 }
 
 pub fn parse_snippet_slash(options: &SlashOptions) -> ModmailResult<SnippetArgs> {
-    let key = || {
-        options
-            .string("key")
-            .map(str::to_string)
-            .ok_or(ModmailError::Command(CommandError::MissingArguments))
-    };
-    let content = || {
-        options
-            .string("content")
-            .ok_or(ModmailError::Command(CommandError::MissingArguments))
-    };
+    let key = options.string("key").unwrap_or_default();
+    let content = options.string("content").unwrap_or_default();
 
     match options.subcommand().as_slice() {
-        ["create"] => new_snippet(&key()?, content()?),
+        ["create"] => new_snippet(key, content),
         ["list"] => Ok(SnippetArgs::List),
-        ["show"] => Ok(SnippetArgs::Show { key: key()? }),
-        ["edit"] => edited_snippet(&key()?, content()?),
-        ["delete"] => Ok(SnippetArgs::Delete { key: key()? }),
-        ["use"] => Ok(SnippetArgs::Use { key: key()? }),
-        _ => Err(usage("snippet.unknown_subcommand")),
+        ["show"] => Ok(SnippetArgs::Show {
+            key: SNIPPET_SHOW.given(key, &KEY)?,
+        }),
+        ["edit"] => edited_snippet(key, content),
+        ["delete"] => Ok(SnippetArgs::Delete {
+            key: SNIPPET_DELETE.given(key, &KEY)?,
+        }),
+        ["use"] => Ok(SnippetArgs::Use {
+            key: SNIPPET_USE_ON_SLASH.given(key, &KEY)?,
+        }),
+        _ => Err(invalid_command()),
     }
 }
 
 fn new_snippet(key: &str, content: &str) -> ModmailResult<SnippetArgs> {
-    let valid_key = !key.is_empty()
-        && key
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    if !valid_key {
-        return Err(ModmailError::Command(CommandError::InvalidSnippetKeyFormat));
+    let key = SNIPPET_CREATE.given(key, &KEY)?;
+    let is_valid = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    if !key.chars().all(is_valid) {
+        return Err(SNIPPET_CREATE.wrong(&KEY, Text::NotASnippetKey { typed: key }));
     }
-    check_length(content)?;
     Ok(SnippetArgs::Create {
-        key: key.to_string(),
-        content: content.to_string(),
+        key,
+        content: short_enough(content, &SNIPPET_CREATE)?,
     })
 }
 
 fn edited_snippet(key: &str, content: &str) -> ModmailResult<SnippetArgs> {
-    check_length(content)?;
     Ok(SnippetArgs::Edit {
-        key: key.to_string(),
-        content: content.to_string(),
+        key: SNIPPET_EDIT.given(key, &KEY)?,
+        content: short_enough(content, &SNIPPET_EDIT)?,
     })
 }
 
-fn check_length(content: &str) -> ModmailResult<()> {
+fn short_enough(content: &str, usage: &'static Usage) -> ModmailResult<String> {
+    let content = usage.given(content, &CONTENT)?;
     if content.len() > MAX_SNIPPET_LENGTH {
-        return Err(ModmailError::Command(CommandError::SnippetContentTooLong));
+        return Err(usage.wrong(&CONTENT, Text::SnippetContentTooLong));
     }
-    Ok(())
-}
-
-fn usage(key: &'static str) -> ModmailError {
-    ModmailError::Command(CommandError::Usage { key })
+    Ok(content)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn usage_key(result: ModmailResult<SnippetArgs>) -> &'static str {
-        match result {
-            Err(ModmailError::Command(CommandError::Usage { key })) => key,
-            other => panic!("expected usage, got {other:?}"),
-        }
-    }
+    use crate::test_support::*;
 
     #[test]
     fn text_actions() {
@@ -134,37 +134,27 @@ mod tests {
     }
 
     #[test]
-    fn text_usage_messages() {
-        assert_eq!(usage_key(parse_snippet_text("")), "snippet.text_usage");
-        assert_eq!(
-            usage_key(parse_snippet_text("create greet")),
-            "snippet.text_create_usage"
-        );
-        assert_eq!(
-            usage_key(parse_snippet_text("edit")),
-            "snippet.text_edit_usage"
-        );
-        assert_eq!(
-            usage_key(parse_snippet_text("show")),
-            "snippet.text_show_usage"
-        );
-        assert_eq!(
-            usage_key(parse_snippet_text("delete")),
-            "snippet.text_delete_usage"
-        );
+    fn text_names_the_missing_argument() {
+        for (typed, problem) in [
+            ("", "The argument `key` is missing."),
+            ("create", "The argument `key` is missing."),
+            ("create greet", "The argument `content` is missing."),
+            ("edit greet", "The argument `content` is missing."),
+            ("show", "The argument `key` is missing."),
+            ("delete", "The argument `key` is missing."),
+        ] {
+            assert_eq!(told(parse_snippet_text(typed)), problem);
+        }
     }
 
     #[test]
     fn create_validates_key_and_length() {
-        assert!(matches!(
-            parse_snippet_text("create bad!key hi"),
-            Err(ModmailError::Command(CommandError::InvalidSnippetKeyFormat))
-        ));
+        assert_eq!(
+            told(parse_snippet_text("create bad!key hi")),
+            "`bad!key` cannot be the key of a snippet."
+        );
         let long = format!("create k {}", "x".repeat(MAX_SNIPPET_LENGTH + 1));
-        assert!(matches!(
-            parse_snippet_text(&long),
-            Err(ModmailError::Command(CommandError::SnippetContentTooLong))
-        ));
+        assert_eq!(told(parse_snippet_text(&long)), "The content is too long.");
     }
 
     #[test]
