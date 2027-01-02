@@ -42,7 +42,7 @@ impl InteractionHandler {
         interaction_token: &str,
         error: &ModmailError,
     ) {
-        let notice = interaction_error_notice(error, &self.config).await;
+        let notice = interaction_error_notice(error, &self.config);
         answer_privately(
             &ctx.http,
             &self.config,

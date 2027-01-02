@@ -17,7 +17,7 @@ pub use markup::bold_sentence;
 
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "the remaining ones are sent from #652 on")
+    expect(dead_code, reason = "the remaining ones are sent from #654 on")
 )]
 #[derive(Debug, Clone)]
 pub enum Text {

@@ -67,11 +67,11 @@ pub trait Command: Send + Sync + 'static {
     }
 
     fn parse_text(&self, _args: &str) -> ModmailResult<Self::Args> {
-        Err(invalid_command())
+        Err(unreadable_command())
     }
 
     fn parse_slash(&self, _options: &SlashOptions) -> ModmailResult<Self::Args> {
-        Err(invalid_command())
+        Err(unreadable_command())
     }
 
     fn run(

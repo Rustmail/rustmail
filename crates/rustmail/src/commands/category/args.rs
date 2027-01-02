@@ -226,7 +226,7 @@ pub fn parse_category_slash(options: &SlashOptions) -> ModmailResult<CategoryArg
         ["roles", subcommand] => {
             parse_roles_slash(subcommand, name, options.role("role")).map(CategoryArgs::Roles)
         }
-        _ => Err(invalid_command()),
+        _ => Err(unreadable_command()),
     }
 }
 
@@ -248,7 +248,7 @@ fn parse_roles_slash(
         }),
         "list" => name(&CATEGORY_ROLES_LIST).map(|name| RolesArgs::List { name }),
         "clear" => name(&CATEGORY_ROLES_CLEAR).map(|name| RolesArgs::Clear { name }),
-        _ => Err(invalid_command()),
+        _ => Err(unreadable_command()),
     }
 }
 

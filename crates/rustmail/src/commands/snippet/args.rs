@@ -73,7 +73,7 @@ pub fn parse_snippet_slash(options: &SlashOptions) -> ModmailResult<SnippetArgs>
         ["use"] => Ok(SnippetArgs::Use {
             key: SNIPPET_USE_ON_SLASH.given(key, &KEY)?,
         }),
-        _ => Err(invalid_command()),
+        _ => Err(unreadable_command()),
     }
 }
 

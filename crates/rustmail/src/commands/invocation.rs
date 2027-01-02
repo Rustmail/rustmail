@@ -153,7 +153,7 @@ impl Invocation {
     }
 
     pub async fn reply_error(&self, config: &Config, error: &ModmailError) {
-        let notice = command_error_notice(error, &self.surface(config), config).await;
+        let notice = command_error_notice(error, &self.surface(config), config);
         match &self.source {
             Source::Slash {
                 command,

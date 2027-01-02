@@ -48,9 +48,7 @@ pub enum DiscordError {
 #[derive(Debug, Clone)]
 pub enum CommandError {
     WrongUsage(UsageError),
-    InvalidFormat,
-    MissingArguments,
-    InvalidArguments(String),
+    Unreadable,
     UnknownCommand(String),
     UnderMaintenance,
     UserAlreadyHasATicket {
@@ -69,10 +67,6 @@ pub enum CommandError {
     TicketAlreadyReleased,
     SnippetNotFound(String),
     SnippetAlreadyExists(String),
-    InvalidSnippetKeyFormat,
-    SnippetContentTooLong,
-    StatusIsMissing,
-    InvalidStatusValue,
     MaintenanceModeNotAllowed,
     ReminderAlreadySubscribed(String),
     ReminderAlreadyUnsubscribed(String),
@@ -80,15 +74,11 @@ pub enum CommandError {
     ReminderRoleNotFound(String),
     ReminderNotFound(i64),
     ReminderAlreadyCompleted(i64),
-    Usage {
-        key: &'static str,
-    },
     TicketCategoryNotFound(String),
     TicketCategoryAlreadyExists(String),
     TooManyEnabledTicketCategories {
         max: usize,
     },
-    InvalidDiscordCategory,
     StaffRoleIsEveryone {
         removing: bool,
     },
@@ -116,7 +106,7 @@ pub enum MessageError {
     MessageNotFound(String),
     NoStaffReplyNumbered(i64),
     NotAStaffReply,
-    MessageEmpty,
+    NoDirectMessage,
     EditFailed(String),
     DmAccessFailed(String),
 }
@@ -174,9 +164,6 @@ impl fmt::Display for DiscordError {
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CommandError::InvalidFormat => write!(f, "Invalid command format"),
-            CommandError::MissingArguments => write!(f, "Missing arguments"),
-            CommandError::InvalidArguments(arg) => write!(f, "Invalid arguments: {}", arg),
             CommandError::UnknownCommand(cmd) => write!(f, "Unknown command: {}", cmd),
             CommandError::UnderMaintenance => write!(f, "The bot is under maintenance"),
             CommandError::UserAlreadyHasATicket { username, channel } => {
@@ -190,11 +177,13 @@ impl fmt::Display for CommandError {
             CommandError::SendDmFailed => write!(f, "Failed to send DM to user"),
             CommandError::AlertDoesNotExist => write!(f, "Alert does not exist"),
             CommandError::AlertAlreadySet => write!(f, "Alert already set"),
+            CommandError::Unreadable => {
+                write!(f, "The command cannot read what Discord sent")
+            }
             CommandError::TimeSkippedByClockChange => {
                 write!(f, "The time of the reminder is skipped by a clock change")
             }
             CommandError::TicketAlreadyTaken => write!(f, "Ticket already taken"),
-            CommandError::Usage { key } => write!(f, "Usage: {}", key),
             CommandError::WrongUsage(error) => {
                 write!(f, "{}", error.headline.in_language(Language::English))
             }
@@ -207,7 +196,6 @@ impl fmt::Display for CommandError {
             CommandError::TooManyEnabledTicketCategories { max } => {
                 write!(f, "Too many ticket categories enabled (max {})", max)
             }
-            CommandError::InvalidDiscordCategory => write!(f, "Invalid Discord category id"),
             CommandError::StaffRoleIsEveryone { .. } => {
                 write!(
                     f,
@@ -222,13 +210,9 @@ impl fmt::Display for CommandError {
             }
             CommandError::TicketAlreadyReleased => write!(f, "Ticket already released"),
             CommandError::SnippetNotFound(name) => write!(f, "Snippet not found: {}", name),
-            CommandError::InvalidSnippetKeyFormat => write!(f, "Invalid snippet key format"),
-            CommandError::SnippetContentTooLong => write!(f, "Snippet content is too long"),
             CommandError::SnippetAlreadyExists(name) => {
                 write!(f, "Snippet already exists: {}", name)
             }
-            CommandError::StatusIsMissing => write!(f, "Status is missing"),
-            CommandError::InvalidStatusValue => write!(f, "Invalid status value"),
             CommandError::MaintenanceModeNotAllowed => {
                 write!(f, "Only admins can enable maintenance mode")
             }
@@ -285,7 +269,9 @@ impl fmt::Display for MessageError {
                 write!(f, "No staff reply numbered {}", number)
             }
             MessageError::NotAStaffReply => write!(f, "Not a staff reply"),
-            MessageError::MessageEmpty => write!(f, "Message is empty"),
+            MessageError::NoDirectMessage => {
+                write!(f, "No direct message matches this message")
+            }
             MessageError::EditFailed(msg) => write!(f, "Failed to edit message: {}", msg),
             MessageError::DmAccessFailed(msg) => write!(f, "Dm access failed: {}", msg),
         }

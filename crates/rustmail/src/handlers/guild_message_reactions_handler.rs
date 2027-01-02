@@ -87,7 +87,7 @@ async fn handle_all_reaction_remove(
         match get_message_ids_by_message_id(&removed_from_message_id.to_string(), &pool).await {
             Some(ids) => match ids.dm_message_id {
                 Some(id) => id,
-                None => return Err(ModmailError::Message(MessageError::MessageEmpty)),
+                None => return Err(ModmailError::Message(MessageError::NoDirectMessage)),
             },
             None => {
                 return Err(ModmailError::Message(MessageError::MessageNotFound(
