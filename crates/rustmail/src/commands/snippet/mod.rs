@@ -25,18 +25,6 @@ impl Command for SnippetCommand {
         &["s"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(
-            config,
-            "slash_command.snippet_command_help",
-            None,
-            None,
-            None,
-            None,
-        )
-        .await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![
             SNIPPET_CREATE.described(Text::CreatesASnippet),

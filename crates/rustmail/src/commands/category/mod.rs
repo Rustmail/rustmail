@@ -22,10 +22,6 @@ impl Command for CategoryCommand {
         "category"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.category", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![
             CATEGORY_CREATE.described(Text::CreatesACategory),

@@ -31,10 +31,6 @@ impl Command for AddReminderCommand {
         &["rem"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.add_reminder", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![
             REMIND_ON_SLASH.described(Text::SetsAReminder),

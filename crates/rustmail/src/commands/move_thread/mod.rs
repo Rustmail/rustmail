@@ -28,10 +28,6 @@ impl Command for MoveCommand {
         &["mv"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.move", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![MOVE.described(Text::MovesThisTicket)]
     }

@@ -19,10 +19,6 @@ impl Command for PingCommand {
         "ping"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.ping", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![PING.described(Text::ShowsTheResponseTime)]
     }

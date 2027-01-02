@@ -22,18 +22,6 @@ impl Command for StatusCommand {
         "status"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(
-            config,
-            "slash_command.status_command_help",
-            None,
-            None,
-            None,
-            None,
-        )
-        .await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![STATUS.described(Text::ChangesTheStatus)]
     }

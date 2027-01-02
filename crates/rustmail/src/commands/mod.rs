@@ -91,14 +91,6 @@ impl CommandCatalog {
             .or_else(|| self.text_names.get(name))
             .cloned()
     }
-
-    pub async fn doc(&self, name: &str, config: &Config) -> Option<String> {
-        let command = self
-            .commands
-            .get(name)
-            .or_else(|| self.text_names.get(name))?;
-        Some(command.doc(config).await)
-    }
 }
 
 pub struct CommandRegistry {

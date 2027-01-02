@@ -22,10 +22,6 @@ impl Command for RenameCommand {
         &["rn"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.rename", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![RENAME.described(Text::LabelsThisTicket)]
     }

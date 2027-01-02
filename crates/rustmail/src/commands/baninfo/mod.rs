@@ -28,10 +28,6 @@ impl Command for BaninfoCommand {
         &["bi"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.baninfo", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![BANINFO.described(Text::ShowsABannedUser)]
     }

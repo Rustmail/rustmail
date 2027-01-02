@@ -25,10 +25,6 @@ impl Command for ReminderSubscriptionCommand {
         Surfaces::SlashOnly
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.reminder_subscription", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![REMINDER_SUBSCRIPTION.described(Text::TurnsRemindersOnOrOff)]
     }

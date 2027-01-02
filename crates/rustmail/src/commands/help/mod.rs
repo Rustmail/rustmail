@@ -1,6 +1,11 @@
 pub mod args;
+pub mod explanation;
+
+#[cfg(test)]
+mod tests;
 
 pub use args::*;
+pub use explanation::*;
 
 use crate::prelude::commands::*;
 use crate::prelude::config::*;
@@ -22,10 +27,6 @@ impl Command for HelpCommand {
 
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![HELP.described(Text::ExplainsCommands)]
-    }
-
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.help", None, None, None, None).await
     }
 
     #[expect(
@@ -64,9 +65,12 @@ impl Command for HelpCommand {
         invocation: &Invocation,
         config: &Config,
     ) -> ModmailResult<()> {
+        let surface = invocation.surface(config);
         let content = match args.command {
-            Some(name) => format!("**{name}**\n\n{}", self.command_doc(&name, config).await?),
-            None => self.command_list(config).await,
+            Some(name) => self
+                .explanation_of(&name, surface, config)
+                .ok_or(ModmailError::Command(CommandError::UnknownCommand(name)))?,
+            None => self.command_list(&surface, config.language.get_default_language()),
         };
         invocation
             .reply(MessageBuilder::system_message(invocation.ctx(), config).content(content))
@@ -76,25 +80,29 @@ impl Command for HelpCommand {
 }
 
 impl HelpCommand {
-    async fn command_list(&self, config: &Config) -> String {
+    fn command_list(&self, surface: &Surface, language: Language) -> String {
+        let write = |text: Text| text.in_language(language);
         let mut names = self.catalog.names();
         names.push("help");
         names.sort_unstable();
+        let names: Vec<String> = names.iter().map(|name| format!("- **{name}**")).collect();
 
-        let mut list = get_translated_message(config, "help.message", None, None, None, None).await;
-        for name in names {
-            list.push_str(&format!("- **{name}**\n"));
-        }
-        list
+        [
+            format!("## {}", write(Text::Commands)),
+            write(Text::SameNameOnBothSurfaces),
+            write(Text::ExplainOneCommand {
+                command: HELP.example_on(surface, language),
+            }),
+            names.join("\n"),
+        ]
+        .join("\n\n")
     }
 
-    async fn command_doc(&self, name: &str, config: &Config) -> ModmailResult<String> {
-        if name == "help" {
-            return Ok(Command::doc(self, config).await);
+    fn explanation_of(&self, name: &str, asked_on: Surface, config: &Config) -> Option<String> {
+        if name == Command::name(self) {
+            return Some(Explanation::new(self, asked_on, config).written());
         }
-        self.catalog
-            .doc(name, config)
-            .await
-            .ok_or_else(|| ModmailError::Command(CommandError::UnknownCommand(name.to_string())))
+        let command = self.catalog.find(name)?;
+        Some(Explanation::new(command.as_ref(), asked_on, config).written())
     }
 }

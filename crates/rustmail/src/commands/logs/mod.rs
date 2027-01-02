@@ -26,10 +26,6 @@ impl Command for LogsCommand {
         "logs"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.logs", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![LOGS.described(Text::ListsPastTickets)]
     }

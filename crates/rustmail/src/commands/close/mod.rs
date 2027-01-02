@@ -30,10 +30,6 @@ impl Command for CloseCommand {
         &["c"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.close", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![CLOSE.described(Text::ClosesThisTicket)]
     }

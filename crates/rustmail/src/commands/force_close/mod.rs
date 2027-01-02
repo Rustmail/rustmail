@@ -20,10 +20,6 @@ impl Command for ForceCloseCommand {
         &["fc"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.force_close", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![FORCE_CLOSE.described(Text::DeletesALeftoverChannel)]
     }

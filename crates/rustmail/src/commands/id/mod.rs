@@ -16,10 +16,6 @@ impl Command for IdCommand {
         "id"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.id", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![ID.described(Text::ShowsTheUserId)]
     }

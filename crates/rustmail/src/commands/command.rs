@@ -50,8 +50,6 @@ pub trait Command: Send + Sync + 'static {
         false
     }
 
-    fn doc(&self, config: &Config) -> impl Future<Output = String> + Send;
-
     fn usages(&self) -> Vec<DescribedUsage>;
 
     fn slash_definitions(
@@ -93,7 +91,6 @@ pub trait DynCommand: Send + Sync {
     fn surfaces(&self) -> Surfaces;
     fn community(&self) -> bool;
     fn ephemeral(&self) -> bool;
-    fn doc<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, String>;
     fn usages(&self) -> Vec<DescribedUsage>;
     fn slash_definitions<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, Vec<CreateCommand>>;
     fn community_definitions<'a>(&'a self, config: &'a Config)
@@ -121,10 +118,6 @@ impl<C: Command> DynCommand for C {
 
     fn ephemeral(&self) -> bool {
         Command::ephemeral(self)
-    }
-
-    fn doc<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, String> {
-        Box::pin(Command::doc(self, config))
     }
 
     fn usages(&self) -> Vec<DescribedUsage> {

@@ -26,10 +26,6 @@ impl Command for ReplyCommand {
         &["r"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.reply", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![
             REPLY_ON_SLASH.described(Text::SendsAStaffReply),
@@ -113,10 +109,6 @@ impl Command for AnonReplyCommand {
 
     fn surfaces(&self) -> Surfaces {
         Surfaces::TextOnly
-    }
-
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.reply", None, None, None, None).await
     }
 
     fn usages(&self) -> Vec<DescribedUsage> {

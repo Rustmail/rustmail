@@ -23,10 +23,6 @@ impl Command for AddStaffCommand {
         &["am"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.add_staff", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![ADD_STAFF.described(Text::GivesAccess)]
     }
@@ -72,10 +68,6 @@ impl Command for RemoveStaffCommand {
 
     fn aliases(&self) -> &'static [&'static str] {
         &["dm"]
-    }
-
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.remove_staff", None, None, None, None).await
     }
 
     fn usages(&self) -> Vec<DescribedUsage> {

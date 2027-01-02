@@ -22,10 +22,6 @@ impl Command for VersionCommand {
         &["v"]
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.version", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![VERSION.described(Text::ShowsTheVersion)]
     }

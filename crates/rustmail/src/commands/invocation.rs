@@ -178,12 +178,10 @@ impl Invocation {
         }
     }
 
-    fn surface(&self, config: &Config) -> Surface {
+    pub fn surface(&self, config: &Config) -> Surface {
         match &self.source {
             Source::Slash { .. } => Surface::Slash,
-            Source::Text(_) => Surface::Text {
-                prefix: config.command.prefix.clone(),
-            },
+            Source::Text(_) => Surface::text(config),
         }
     }
 }

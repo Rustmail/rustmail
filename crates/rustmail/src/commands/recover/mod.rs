@@ -17,10 +17,6 @@ impl Command for RecoverCommand {
         "recover"
     }
 
-    async fn doc(&self, config: &Config) -> String {
-        get_translated_message(config, "help.recover", None, None, None, None).await
-    }
-
     fn usages(&self) -> Vec<DescribedUsage> {
         vec![RECOVER.described(Text::RecoversMissedMessages)]
     }
