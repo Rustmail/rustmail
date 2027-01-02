@@ -4,7 +4,16 @@ use crate::prelude::i18n::*;
 
 pub const MAX_SNIPPET_LENGTH: usize = 4000;
 
+const SUBCOMMANDS: &[&str] = &["create", "list", "show", "edit", "delete"];
+
 static KEY: Argument = Argument::in_words("key", Text::SnippetKey, Text::ExampleKeyword);
+static KEY_OR_SUBCOMMAND: Argument = Argument::in_words(
+    "key",
+    Text::SnippetKeyOrOneOf {
+        choices: SUBCOMMANDS,
+    },
+    Text::ExampleKeyword,
+);
 static CONTENT: Argument = Argument::in_words(
     "content",
     Text::SnippetContent {
@@ -40,7 +49,7 @@ pub fn parse_snippet_text(args: &str) -> ModmailResult<SnippetArgs> {
     let (key, content) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
 
     match action {
-        "" => Err(SNIPPET_USE_ON_TEXT.missing(&KEY)),
+        "" => Err(SNIPPET_USE_ON_TEXT.missing(&KEY_OR_SUBCOMMAND)),
         "list" => Ok(SnippetArgs::List),
         "create" => new_snippet(key, content),
         "edit" => edited_snippet(key, content),
@@ -145,6 +154,16 @@ mod tests {
         ] {
             assert_eq!(told(parse_snippet_text(typed)), problem);
         }
+    }
+
+    #[test]
+    fn a_snippet_command_with_nothing_else_lists_its_subcommands() {
+        let expected = usage_error(parse_snippet_text("")).expected;
+
+        assert_eq!(
+            expected.in_language(Language::English),
+            "the key of a snippet, or `create`, `list`, `show`, `edit` or `delete`"
+        );
     }
 
     #[test]

@@ -121,6 +121,9 @@ pub enum Text {
     ReminderContent,
     ReminderNumber,
     SnippetKey,
+    SnippetKeyOrOneOf {
+        choices: &'static [&'static str],
+    },
     SnippetContent {
         max: u64,
     },

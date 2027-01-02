@@ -92,6 +92,9 @@ pub fn write(text: &Text) -> String {
                 .to_string()
         }
         Text::SnippetKey => "the key of the snippet: letters, digits, `-` and `_`".to_string(),
+        Text::SnippetKeyOrOneOf { choices } => {
+            format!("the key of a snippet, or {}", alternatives(choices, "or"))
+        }
         Text::SnippetContent { max } => format!("the text of the snippet, up to {max} characters"),
         Text::DiscordCategoryName => "the name of a Discord category".to_string(),
         Text::DiscordCategoryId => "the ID of a Discord category".to_string(),

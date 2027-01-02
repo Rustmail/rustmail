@@ -103,6 +103,9 @@ pub fn write(text: &Text) -> String {
             "le numéro écrit en bas du message qui a confirmé le rappel".to_string()
         }
         Text::SnippetKey => "la clé du snippet : lettres, chiffres, `-` et `_`".to_string(),
+        Text::SnippetKeyOrOneOf { choices } => {
+            format!("la clé d'un snippet, ou {}", alternatives(choices, "ou"))
+        }
         Text::SnippetContent { max } => format!("le texte du snippet, {max} caractères au plus"),
         Text::DiscordCategoryName => "le nom d'une catégorie Discord".to_string(),
         Text::DiscordCategoryId => "l'identifiant d'une catégorie Discord".to_string(),
