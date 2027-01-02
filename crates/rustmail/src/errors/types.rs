@@ -1,3 +1,4 @@
+use super::with_its_causes;
 use serenity::Error as SerenityError;
 use sqlx::Error as SqlxError;
 use std::error;
@@ -303,29 +304,16 @@ impl fmt::Display for PermissionError {
 
 impl From<SqlxError> for ModmailError {
     fn from(err: SqlxError) -> Self {
-        match err {
-            SqlxError::RowNotFound => {
-                ModmailError::Database(DatabaseError::NotFound("Row".to_string()))
-            }
-            SqlxError::Database(db_err) => {
-                ModmailError::Database(DatabaseError::QueryFailed(db_err.to_string()))
-            }
-            _ => ModmailError::Database(DatabaseError::QueryFailed(err.to_string())),
-        }
+        ModmailError::Database(match err {
+            SqlxError::RowNotFound => DatabaseError::NotFound("Row".to_string()),
+            _ => DatabaseError::QueryFailed(with_its_causes(&err)),
+        })
     }
 }
 
 impl From<SerenityError> for ModmailError {
     fn from(err: SerenityError) -> Self {
-        match err {
-            SerenityError::Http(http_err) => {
-                ModmailError::Discord(DiscordError::ApiError(http_err.to_string()))
-            }
-            SerenityError::Model(model_err) => {
-                ModmailError::Discord(DiscordError::ApiError(model_err.to_string()))
-            }
-            _ => ModmailError::Discord(DiscordError::ApiError(err.to_string())),
-        }
+        ModmailError::Discord(DiscordError::ApiError(with_its_causes(&err)))
     }
 }
 

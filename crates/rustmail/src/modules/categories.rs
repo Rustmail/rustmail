@@ -11,7 +11,6 @@ use serenity::all::{
     ReactionType, RoleId, UserId,
 };
 use serenity::builder::{CreateActionRow, CreateButton};
-use serenity::http::HttpError;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -288,22 +287,15 @@ async fn deliver_waiting_message(
     message_id: MessageId,
     ticket: ChannelId,
 ) -> ModmailResult<()> {
+    const UNKNOWN_MESSAGE: isize = 10008;
+
     let message = match dm_channel.message(&ctx.http, message_id).await {
         Ok(message) => message,
-        Err(e) if is_unknown_message(&e) => return Ok(()),
+        Err(e) if discord_error_code(&e) == Some(UNKNOWN_MESSAGE) => return Ok(()),
         Err(e) => return Err(e.into()),
     };
     send_to_thread(ctx, ticket, &message, config, false).await?;
     Ok(())
-}
-
-fn is_unknown_message(error: &serenity::Error) -> bool {
-    const UNKNOWN_MESSAGE: isize = 10008;
-    matches!(
-        error,
-        serenity::Error::Http(HttpError::UnsuccessfulRequest(response))
-            if response.error.code == UNKNOWN_MESSAGE
-    )
 }
 
 pub async fn handle_category_component_interaction(
