@@ -156,6 +156,25 @@ async fn a_usage_error_shows_how_to_write_the_text_command() {
 }
 
 #[tokio::test]
+async fn a_reply_without_text_or_file_is_a_usage_error_in_a_ticket() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+
+    bot.receive_text_command(ticket, "!anonreply").await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(ticket)),
+        [usage_error_notice(
+            "**✏️ The argument `message` is missing.**\n\
+             Expected: some text, a snippet written as `{{key}}`, or an attached file\n\
+             Usage: `!anonreply <message>`\n\
+             Example: `!anonreply Your refund is on its way.`"
+        )]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_refusal_raised_after_a_public_answer_is_private() {
     let bot = Bot::start().await;
     let user_id = bot.discord.add_member(&[]);
