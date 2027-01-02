@@ -176,7 +176,7 @@ mod tests {
     use std::time::Duration;
     use tokio::time::{sleep, timeout};
 
-    const CATEGORY_PROMPT: &str = "**What is your ticket about?**\nIf you do not choose within 5 minutes, your ticket is sent as **General**.";
+    const CATEGORY_PROMPT: &str = "**What is your ticket about?**\nIf you do not choose within 5 minutes, your ticket opens in **General**.";
 
     #[tokio::test]
     async fn a_user_picks_a_category_with_buttons_in_the_language_of_the_server() {
@@ -192,7 +192,7 @@ mod tests {
         };
         assert_eq!(
             prompt["embeds"][0]["description"],
-            "**De quoi parle votre ticket ?**\nSi vous ne choisissez rien d'ici 5 minutes, votre ticket est envoyé dans **Général**."
+            "**De quoi parle votre ticket ?**\nSi vous ne choisissez rien d'ici 5 minutes, votre ticket s'ouvre dans **Général**."
         );
         let buttons = prompt["components"][0]["components"].as_array();
         let labels: Vec<_> = buttons.unwrap().iter().map(|b| &b["label"]).collect();

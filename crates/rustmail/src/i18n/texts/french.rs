@@ -326,12 +326,12 @@ pub fn write(text: &Text) -> String {
         Text::WriteHereToAnswer => "Écrivez ici pour répondre.".to_string(),
         Text::WhatIsYourTicketAbout => "De quoi parle votre ticket ?".to_string(),
         Text::WithoutAChoice { delay } => format!(
-            "Si vous ne choisissez rien d'ici {}, votre ticket est envoyé dans {}.",
+            "Si vous ne choisissez rien d'ici {}, votre ticket s'ouvre dans {}.",
             duration(*delay),
             bold(&write(&Text::GeneralCategory))
         ),
         Text::GeneralCategory => "Général".to_string(),
-        Text::WordsOfTheOwner { words } => words.clone(),
+        Text::CategoryNamed { name } => name.clone(),
         Text::MessageDidNotReachTheTeam => {
             "Votre message n'est pas parvenu à l'équipe.".to_string()
         }

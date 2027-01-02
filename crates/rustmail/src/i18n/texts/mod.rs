@@ -296,8 +296,8 @@ pub enum Text {
         delay: Duration,
     },
     GeneralCategory,
-    WordsOfTheOwner {
-        words: String,
+    CategoryNamed {
+        name: String,
     },
     MessageDidNotReachTheTeam,
     SendItAgainOrGiveCode,

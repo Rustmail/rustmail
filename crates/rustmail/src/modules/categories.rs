@@ -18,8 +18,8 @@ use tokio::time::{Duration, sleep};
 fn category_prompt(categories: &[TicketCategory], delay: Duration) -> Notice {
     let category_button = |category: &TicketCategory| NoticeButton {
         custom_id: format!("category:pick:{}", category.id),
-        label: Text::WordsOfTheOwner {
-            words: category.name.clone(),
+        label: Text::CategoryNamed {
+            name: category.name.clone(),
         },
         emoji: category.emoji.as_deref().and_then(parse_emoji),
         style: ButtonStyle::Primary,
