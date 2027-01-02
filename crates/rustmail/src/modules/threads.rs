@@ -1,13 +1,15 @@
+use crate::prelude::commands::*;
 use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use serenity::all::{
-    ActionRowComponent, Channel, ChannelId, ComponentInteraction, Context, CreateChannel, GuildId,
-    Message, ModalInteraction, UserId,
+    ActionRowComponent, ChannelId, ComponentInteraction, Context, CreateChannel, GuildChannel,
+    GuildId, Message, ModalInteraction, UserId,
 };
-use serenity::builder::{CreateInteractionResponse, EditChannel, EditMessage};
+use serenity::builder::{CreateInteractionResponse, EditMessage};
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::time::Duration;
@@ -64,7 +66,8 @@ pub async fn create_or_get_thread_for_user(
         eprintln!("Failed to set thread category for thread {thread_id}: {e}");
     }
 
-    let canonical_channel_id_str = get_thread_channel_by_user_id(user_id, pool).await;
+    let canonical_channel_id_str =
+        found_or_logged(get_thread_channel_by_user_id(user_id, pool).await);
     let (target_channel_id, is_new_thread) =
         if let Some(canonical_id_str) = canonical_channel_id_str {
             let canonical_matches = canonical_id_str == channel.id.to_string();
@@ -97,24 +100,8 @@ pub async fn create_or_get_thread_for_user(
 }
 
 pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) -> ModmailResult<()> {
-    let community_guild_id = GuildId::new(config.bot.get_community_guild_id());
-    if (community_guild_id.member(&ctx.http, msg.author.id).await).is_err() {
-        let error_msg = get_translated_message(
-            config,
-            "server.not_in_community",
-            None,
-            Some(msg.author.id),
-            Some(community_guild_id.get()),
-            None,
-        )
-        .await;
-
-        let error = validation_failed(&error_msg);
-        if let Some(error_handler) = &config.error_handler {
-            let _ = error_handler
-                .reply_to_msg_with_error(ctx, msg, &error)
-                .await;
-        }
+    if !is_community_member(ctx, config, msg.author.id).await? {
+        refuse_user_outside_community(ctx, config, msg).await;
         return Ok(());
     }
 
@@ -153,346 +140,158 @@ fn parse_thread_interaction(custom_id: &str) -> Option<String> {
     }
 }
 
+async fn refuse_user_outside_community(ctx: &Context, config: &Config, msg: &Message) {
+    let refusal = Notice::Refusal {
+        headline: Text::MessageDidNotReachTheTeam,
+        details: vec![Text::OnlyMembersCanOpenATicket],
+    };
+    reply_to(&ctx.http, config, msg, &refusal).await;
+}
+
 pub async fn handle_thread_modal_interaction(
     ctx: &Context,
     config: &Config,
     interaction: &mut ModalInteraction,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let parts = match parse_thread_interaction(&interaction.data.custom_id) {
-        Some(parts) => parts,
-        None => {
-            return Ok(());
-        }
+) -> ModmailResult<()> {
+    let Some(action) = parse_thread_interaction(&interaction.data.custom_id) else {
+        return Ok(());
     };
-
-    let key = interaction.channel_id.get();
-    let lock = get_thread_lock(config, key);
-
     interaction
         .create_response(&ctx.http, CreateInteractionResponse::Acknowledge)
         .await?;
 
-    let guard = match lock.try_lock() {
-        Ok(guard) => guard,
-        Err(_) => {
-            let _ = interaction
-                .create_response(
-                    &ctx.http,
-                    CreateInteractionResponse::Message(
-                        MessageBuilder::system_message(ctx, config)
-                            .translated_content("thread.action_in_progress", None, None, None)
-                            .await
-                            .to_channel(interaction.channel_id)
-                            .build_interaction_message()
-                            .await
-                            .ephemeral(true),
-                    ),
-                )
-                .await;
-            return Ok(());
-        }
-    };
+    let lock = get_thread_lock(config, interaction.channel_id.get());
+    let _guard = lock
+        .try_lock()
+        .map_err(|_| ModmailError::Thread(ThreadError::ActionInProgress))?;
 
-    match parts.as_str() {
-        "create" => {
-            let user_id_str = interaction
-                .data
-                .components
-                .iter()
-                .flat_map(|row| row.components.iter())
-                .find_map(|comp| match comp {
-                    ActionRowComponent::InputText(input)
-                        if input.custom_id == "thread:create:user_id" =>
-                    {
-                        input.value.as_deref().map(|s| s.trim().to_string())
-                    }
-                    _ => None,
-                });
+    match action.as_str() {
+        "create" => open_ticket_in_channel(ctx, config, interaction).await,
+        _ => Err(ModmailError::Generic(format!(
+            "Unknown ticket form: {action}"
+        ))),
+    }
+}
 
-            let user_id = match user_id_str {
-                Some(id) => match UserId::from_str(id.as_str()) {
-                    Ok(user_id) => user_id,
-                    Err(_) => {
-                        eprintln!("Invalid user ID provided in modal interaction: {}", id);
-                        let _ = interaction
-                            .create_followup(
-                                &ctx.http,
-                                MessageBuilder::system_message(ctx, config)
-                                    .translated_content(
-                                        "thread.modal_invalid_user_id",
-                                        None,
-                                        None,
-                                        None,
-                                    )
-                                    .await
-                                    .to_channel(interaction.channel_id)
-                                    .build_interaction_message_followup()
-                                    .await
-                                    .ephemeral(true),
-                            )
-                            .await;
-                        return Ok(());
-                    }
-                },
-                None => {
-                    return Ok(());
-                }
-            };
+async fn open_ticket_in_channel(
+    ctx: &Context,
+    config: &Config,
+    interaction: &ModalInteraction,
+) -> ModmailResult<()> {
+    let pool = config
+        .db_pool
+        .as_ref()
+        .ok_or_else(database_connection_failed)?;
 
-            let user = match user_id.to_user(ctx).await {
-                Ok(user) => user,
-                Err(_) => {
-                    eprintln!("Failed to fetch user by ID: {}", user_id);
-                    let _ = interaction
-                        .create_followup(
-                            &ctx.http,
-                            MessageBuilder::system_message(ctx, config)
-                                .translated_content("thread.modal_user_not_found", None, None, None)
-                                .await
-                                .to_channel(interaction.channel_id)
-                                .build_interaction_message_followup()
-                                .await
-                                .ephemeral(true),
-                        )
-                        .await;
-                    return Ok(());
-                }
-            };
+    let typed = typed_user_id(interaction).unwrap_or_default();
+    let user_id = UserId::from_str(&typed)
+        .map_err(|_| ModmailError::Discord(DiscordError::InvalidUserId(typed)))?;
+    let user = user_without_ticket(ctx, user_id, pool).await?;
+    let channel = inbox_channel(ctx, config, interaction.channel_id).await?;
 
-            if user.bot {
-                eprintln!(
-                    "Attempted to create thread for a rustmail user: {}",
-                    user_id
-                );
-                let _ = interaction
-                    .create_followup(
-                        &ctx.http,
-                        MessageBuilder::system_message(ctx, config)
-                            .translated_content("thread.modal_bot_user", None, None, None)
-                            .await
-                            .to_channel(interaction.channel_id)
-                            .build_interaction_message_followup()
-                            .await
-                            .ephemeral(true),
-                    )
-                    .await;
-                return Ok(());
-            }
+    create_thread_for_user(&channel, user_id.get() as i64, &user.name, false, pool).await?;
 
-            let pool = match &config.db_pool {
-                Some(p) => p,
-                None => {
-                    drop(guard);
-                    return Ok(());
-                }
-            };
+    let mut params = HashMap::new();
+    params.insert("user".to_string(), user.name.clone());
 
-            if let Some(existing_channel_str) = get_thread_channel_by_user_id(user_id, pool).await {
-                let mut params = HashMap::new();
-                params.insert(
-                    "channel".to_string(),
-                    format!("<#{}>", existing_channel_str),
-                );
-                let _ = interaction
-                    .create_followup(
-                        &ctx.http,
-                        MessageBuilder::system_message(ctx, config)
-                            .translated_content("thread.already_exists", Some(&params), None, None)
-                            .await
-                            .to_channel(interaction.channel_id)
-                            .build_interaction_message_followup()
-                            .await
-                            .ephemeral(true),
-                    )
-                    .await;
-                drop(guard);
-                return Ok(());
-            }
+    let _ = MessageBuilder::system_message(ctx, config)
+        .translated_content(
+            "new_thread.welcome_message",
+            Some(&params),
+            None,
+            Some(channel.guild_id.get()),
+        )
+        .await
+        .to_channel(interaction.channel_id)
+        .send(true)
+        .await;
 
-            let mut guild_channel = match interaction.channel_id.to_channel(&ctx.http).await {
-                Ok(Channel::Guild(gc)) => gc,
-                _ => {
-                    let _ = interaction
-                        .create_followup(
-                            &ctx.http,
-                            MessageBuilder::system_message(ctx, config)
-                                .translated_content("thread.not_a_thread_channel", None, None, None)
-                                .await
-                                .to_channel(interaction.channel_id)
-                                .build_interaction_message_followup()
-                                .await
-                                .ephemeral(true),
-                        )
-                        .await;
-                    drop(guard);
-                    return Ok(());
-                }
-            };
+    let _ = MessageBuilder::system_message(ctx, config)
+        .translated_content("new_thread.dm_notification", None, Some(user_id), None)
+        .await
+        .to_user(user_id)
+        .send(true)
+        .await;
 
-            if let Some(parent_id) = guild_channel.parent_id {
-                if parent_id.get() != config.thread.inbox_category_id {
-                    let _ = interaction
-                        .create_followup(
-                            &ctx.http,
-                            MessageBuilder::system_message(ctx, config)
-                                .translated_content("thread.not_a_thread_channel", None, None, None)
-                                .await
-                                .to_channel(interaction.channel_id)
-                                .build_interaction_message_followup()
-                                .await
-                                .ephemeral(true),
-                        )
-                        .await;
-                    drop(guard);
-                    return Ok(());
-                }
-            } else {
-                let _ = interaction
-                    .create_followup(
-                        &ctx.http,
-                        MessageBuilder::system_message(ctx, config)
-                            .translated_content("thread.not_a_thread_channel", None, None, None)
-                            .await
-                            .to_channel(interaction.channel_id)
-                            .build_interaction_message_followup()
-                            .await
-                            .ephemeral(true),
-                    )
-                    .await;
-                drop(guard);
-                return Ok(());
-            }
-
-            let _ = guild_channel.edit(&ctx.http, EditChannel::new()).await;
-
-            if let Err(e) = create_thread_for_user(
-                &guild_channel,
-                user_id.get() as i64,
-                &user.name,
-                false,
-                pool,
-            )
-            .await
-            {
-                eprintln!("Failed to create thread record: {}", e);
-                let _ = interaction
-                    .create_followup(
-                        &ctx.http,
-                        MessageBuilder::system_message(ctx, config)
-                            .translated_content("thread.creation_failed", None, None, None)
-                            .await
-                            .to_channel(interaction.channel_id)
-                            .build_interaction_message_followup()
-                            .await
-                            .ephemeral(true),
-                    )
-                    .await;
-                drop(guard);
-                return Ok(());
-            }
-
-            let mut params = HashMap::new();
-            params.insert("user".to_string(), user.name.clone());
-
-            let _ = MessageBuilder::system_message(ctx, config)
-                .translated_content(
-                    "new_thread.welcome_message",
-                    Some(&params),
-                    None,
-                    Some(guild_channel.guild_id.get()),
-                )
+    let mut params = HashMap::new();
+    params.insert(
+        "channel".to_string(),
+        format!("<#{}>", interaction.channel_id),
+    );
+    let _ = interaction
+        .create_followup(
+            &ctx.http,
+            MessageBuilder::system_message(ctx, config)
+                .translated_content("thread.created", Some(&params), None, None)
                 .await
                 .to_channel(interaction.channel_id)
-                .send(true)
-                .await;
-
-            let _ = MessageBuilder::system_message(ctx, config)
-                .translated_content("new_thread.dm_notification", None, Some(user_id), None)
+                .build_interaction_message_followup()
                 .await
-                .to_user(user_id)
-                .send(true)
-                .await;
+                .ephemeral(true),
+        )
+        .await;
 
-            let mut params = HashMap::new();
-            params.insert(
-                "channel".to_string(),
-                format!("<#{}>", interaction.channel_id),
-            );
-            let _ = interaction
-                .create_followup(
-                    &ctx.http,
-                    MessageBuilder::system_message(ctx, config)
-                        .translated_content("thread.created", Some(&params), None, None)
-                        .await
-                        .to_channel(interaction.channel_id)
-                        .build_interaction_message_followup()
-                        .await
-                        .ephemeral(true),
-                )
-                .await;
-
-            match &interaction.message {
-                Some(message) => {
-                    let _ = message.delete(&ctx.http).await;
-                }
-                None => {
-                    eprintln!("Failed to delete interaction message!");
-                }
-            }
+    match &interaction.message {
+        Some(message) => {
+            let _ = message.delete(&ctx.http).await;
         }
-        _ => {
-            eprintln!("Unknown thread modal interaction action: {}", parts);
-            let _ = interaction
-                .create_followup(
-                    &ctx.http,
-                    MessageBuilder::system_message(ctx, config)
-                        .translated_content("thread.unknown_action", None, None, None)
-                        .await
-                        .to_channel(interaction.channel_id)
-                        .build_interaction_message_followup()
-                        .await,
-                )
-                .await;
+        None => {
+            eprintln!("Failed to delete interaction message!");
         }
     }
-
-    drop(guard);
     Ok(())
+}
+
+fn typed_user_id(interaction: &ModalInteraction) -> Option<String> {
+    interaction
+        .data
+        .components
+        .iter()
+        .flat_map(|row| row.components.iter())
+        .find_map(|component| match component {
+            ActionRowComponent::InputText(input) if input.custom_id == "thread:create:user_id" => {
+                input.value.as_deref().map(|typed| typed.trim().to_string())
+            }
+            _ => None,
+        })
+}
+
+async fn inbox_channel(
+    ctx: &Context,
+    config: &Config,
+    channel_id: ChannelId,
+) -> ModmailResult<GuildChannel> {
+    let inbox_category = ChannelId::new(config.thread.inbox_category_id);
+    channel_id
+        .to_channel(&ctx.http)
+        .await?
+        .guild()
+        .filter(|channel| channel.parent_id == Some(inbox_category))
+        .ok_or(ModmailError::Thread(ThreadError::NotInTheInboxCategory))
 }
 
 pub async fn handle_thread_component_interaction(
     ctx: &Context,
     config: &Config,
     interaction: &mut ComponentInteraction,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let parts = match parse_thread_interaction(&interaction.data.custom_id) {
-        Some(parts) => parts,
-        None => return Ok(()),
+) -> ModmailResult<()> {
+    let Some(action) = parse_thread_interaction(&interaction.data.custom_id) else {
+        return Ok(());
     };
 
-    let key = interaction.channel_id.get();
-    let lock = get_thread_lock(config, key);
+    let lock = get_thread_lock(config, interaction.channel_id.get());
+    let _guard = lock
+        .try_lock()
+        .map_err(|_| ModmailError::Thread(ThreadError::ActionInProgress))?;
 
-    let guard = match lock.try_lock() {
-        Ok(guard) => guard,
-        Err(_) => {
-            let _ = interaction
-                .create_followup(
-                    &ctx.http,
-                    MessageBuilder::system_message(ctx, config)
-                        .translated_content("thread.action_in_progress", None, None, None)
-                        .await
-                        .to_channel(interaction.channel_id)
-                        .build_interaction_message_followup()
-                        .await
-                        .ephemeral(true),
-                )
-                .await;
-            return Ok(());
-        }
-    };
+    if action == "wants_to_create" {
+        return ask_for_the_user(ctx, config, interaction).await;
+    }
+    interaction
+        .create_response(&ctx.http, CreateInteractionResponse::Acknowledge)
+        .await?;
 
-    match parts.as_str() {
+    match action.as_str() {
         "delete" => {
             let mut params = HashMap::new();
             params.insert(
@@ -537,47 +336,42 @@ pub async fn handle_thread_component_interaction(
         "dont_create" => {
             interaction.message.delete(&ctx.http).await?;
         }
-        "wants_to_create" => {
-            let modal = modal(
-                "thread:create",
-                get_translated_message(
-                    config,
-                    "thread.modal_to_create_ticket",
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-                .await,
-            )
-            .short_input(
-                "thread:create:user_id",
-                "User ID",
-                Some("1234567890123456789"),
-                true,
-            )
-            .build();
-
-            let _ = interaction
-                .create_response(&ctx.http, CreateInteractionResponse::Modal(modal))
-                .await;
-        }
         _ => {
-            eprintln!("Unknown thread component interaction action: {}", parts);
-            let _ = interaction
-                .create_followup(
-                    &ctx.http,
-                    MessageBuilder::system_message(ctx, config)
-                        .translated_content("thread.unknown_action", None, None, None)
-                        .await
-                        .to_channel(interaction.channel_id)
-                        .build_interaction_message_followup()
-                        .await,
-                )
-                .await;
+            return Err(ModmailError::Generic(format!(
+                "Unknown ticket button: {action}"
+            )));
         }
     }
+    Ok(())
+}
 
-    drop(guard);
+async fn ask_for_the_user(
+    ctx: &Context,
+    config: &Config,
+    interaction: &ComponentInteraction,
+) -> ModmailResult<()> {
+    let modal = modal(
+        "thread:create",
+        get_translated_message(
+            config,
+            "thread.modal_to_create_ticket",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await,
+    )
+    .short_input(
+        "thread:create:user_id",
+        "User ID",
+        Some("1234567890123456789"),
+        true,
+    )
+    .build();
+
+    interaction
+        .create_response(&ctx.http, CreateInteractionResponse::Modal(modal))
+        .await?;
     Ok(())
 }

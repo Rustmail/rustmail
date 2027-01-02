@@ -365,10 +365,7 @@ hide_ticket_rename_logs = false
 embed_color = "ffb800"
 
 [error_handling]
-show_detailed_errors = false
-log_errors = true
-send_error_embeds = true
-auto_delete_error_messages = true
+auto_delete_error_messages = false
 error_message_ttl = 30
 ```
 

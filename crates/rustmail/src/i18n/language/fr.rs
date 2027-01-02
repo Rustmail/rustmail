@@ -1,29 +1,10 @@
 use crate::prelude::errors::*;
 
 pub fn load_french_messages(dict: &mut ErrorDictionary) {
-    dict.messages.insert("database.connection_failed".to_string(),
-                         DictionaryMessage::new("Échec de connexion à la base de données")
-            .with_description("Le rustmail n'a pas pu établir une connexion à la base de données")
-            .with_help("Vérifiez la configuration de la base de données et assurez-vous que le serveur est en marche"));
-    dict.messages.insert(
-        "database.query_failed".to_string(),
-        DictionaryMessage::new("Échec de la requête de base de données : {error}")
-            .with_description("Une opération de base de données a échoué"),
-    );
-    dict.messages.insert(
-        "database.not_found".to_string(),
-        DictionaryMessage::new("Enregistrement non trouvé dans la base de données")
-            .with_description("Les données demandées n'ont pas pu être trouvées"),
-    );
     dict.messages.insert(
         "discord.channel_not_found".to_string(),
         DictionaryMessage::new("Canal non trouvé")
             .with_description("Le canal spécifié n'existe pas ou le rustmail n'y a pas accès"),
-    );
-    dict.messages.insert(
-        "discord.user_not_found".to_string(),
-        DictionaryMessage::new("Utilisateur non trouvé")
-            .with_description("L'utilisateur spécifié n'existe pas ou n'est pas accessible"),
     );
     dict.messages.insert(
         "discord.permission_denied".to_string(),
@@ -37,25 +18,8 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Impossible de créer un canal de message privé avec l'utilisateur"),
     );
     dict.messages.insert(
-        "discord.api_error".to_string(),
-        DictionaryMessage::new("Erreur de l'API Discord : {error}")
-            .with_description("Une erreur s'est produite lors de la communication avec Discord"),
-    );
-    dict.messages.insert(
-        "discord.category_full".to_string(),
-        DictionaryMessage::new("Impossible de déplacer le ticket : la catégorie Discord cible a atteint le nombre maximum de salons. Libérez de l'espace ou utilisez une autre catégorie."),
-    );
-    dict.messages.insert(
         "discord.attachment_too_large".to_string(),
         DictionaryMessage::new("Votre pièce jointe est trop volumineuse ! Discord a une limite de taille de fichier de 8 Mo pour les pièces jointes. Veuillez réduire la taille du fichier ou envoyer un lien."),
-    );
-    dict.messages.insert(
-        "discord.user_is_a_bot".to_string(),
-        DictionaryMessage::new("L'utilisateur spécifié est un rustmail"),
-    );
-    dict.messages.insert(
-        "discord.shard_manager_not_found".to_string(),
-        DictionaryMessage::new("Shard manager non trouvé."),
     );
     dict.messages.insert(
         "command.invalid_format".to_string(),
@@ -79,12 +43,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Un ou plusieurs arguments sont invalides"),
     );
     dict.messages.insert(
-        "command.unknown_command".to_string(),
-        DictionaryMessage::new("Commande inconnue : {command}")
-            .with_description("La commande spécifiée n'existe pas")
-            .with_help("Utilisez `{prefix}help` pour voir les commandes disponibles"),
-    );
-    dict.messages.insert(
         "command.unknown_slash_command".to_string(),
         DictionaryMessage::new("Slash Commande inconnue : {command}"),
     );
@@ -95,47 +53,9 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         ),
     );
     dict.messages.insert(
-        "thread.not_found".to_string(),
-        DictionaryMessage::new("Thread non trouvé")
-            .with_description("Aucun thread actif trouvé pour cet utilisateur ou ce canal"),
-    );
-    dict.messages.insert(
-        "thread.already_exists".to_string(),
-        DictionaryMessage::new("Thread existe déjà")
-            .with_description("Vous avez déjà un thread de support actif"),
-    );
-    dict.messages.insert(
-        "thread.creation_failed".to_string(),
-        DictionaryMessage::new("Échec de création du thread")
-            .with_description("Une erreur s'est produite lors de la création du thread de support"),
-    );
-    dict.messages.insert(
-        "thread.user_still_in_server".to_string(),
-        DictionaryMessage::new("L'utilisateur est toujours sur le serveur.")
-            .with_description("Utilisez la commande « close » pour fermer ce ticket."),
-    );
-    dict.messages.insert(
-        "thread.not_a_thread_channel".to_string(),
-        DictionaryMessage::new("Ce channel n'est pas issu d'un ticket de support."),
-    );
-    dict.messages.insert(
-        "thread.modal_invalid_user_id".to_string(),
-        DictionaryMessage::new("User Id invalide"),
-    );
-    dict.messages.insert(
-        "message.not_found".to_string(),
-        DictionaryMessage::new("Message non trouvé")
-            .with_description("Le message spécifié n'a pas pu être trouvé"),
-    );
-    dict.messages.insert(
         "message.number_not_found".to_string(),
         DictionaryMessage::new("Message #{number} non trouvé")
             .with_description("Aucun message avec ce numéro n'existe"),
-    );
-    dict.messages.insert(
-        "message.edit_failed".to_string(),
-        DictionaryMessage::new("Échec de modification du message")
-            .with_description("Une erreur s'est produite lors de la modification du message"),
     );
     dict.messages.insert(
         "message.send_failed".to_string(),
@@ -157,11 +77,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "message.empty".to_string(),
         DictionaryMessage::new("Le message ne peut pas être vide")
             .with_description("Veuillez fournir un message à envoyer"),
-    );
-    dict.messages.insert(
-        "validation.invalid_input".to_string(),
-        DictionaryMessage::new("Entrée invalide : {input}")
-            .with_description("L'entrée fournie n'est pas valide"),
     );
     dict.messages.insert(
         "validation.out_of_range".to_string(),
@@ -211,10 +126,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         ),
     );
     dict.messages.insert(
-        "thread.action_in_progress".to_string(),
-        DictionaryMessage::new("Une action est déjà en cours, merci de patienter."),
-    );
-    dict.messages.insert(
         "thread.will_remain_open".to_string(),
         DictionaryMessage::new("Le thread restera ouvert."),
     );
@@ -227,32 +138,9 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Créer un ticket"),
     );
     dict.messages.insert(
-        "thread.modal_bot_user".to_string(),
-        DictionaryMessage::new(
-            "L'utilisateur spécifié est un rustmail, veuillez en choisir un autre.",
-        ),
-    );
-    dict.messages.insert(
         "thread.created".to_string(),
         DictionaryMessage::new("Ticket créé: {channel}")
             .with_description("Un nouveau ticket de support a été ouvert ou récupéré"),
-    );
-    dict.messages.insert(
-        "thread.unknown_action".to_string(),
-        DictionaryMessage::new("Action inconnue")
-            .with_description("L'action demandée pour le ticket est inconnue"),
-    );
-    dict.messages.insert(
-        "thread.modal_user_not_found".to_string(),
-        DictionaryMessage::new(
-            "L'utilisateur spécifié est introuvable, veuillez en choisir un autre.",
-        ),
-    );
-    dict.messages.insert(
-        "thread.category_not_found".to_string(),
-        DictionaryMessage::new(
-            "La catégorie spécifiée pour les tickets n'existe pas sur le serveur.",
-        ),
     );
     dict.messages.insert(
         "reply.missing_content".to_string(),
@@ -263,13 +151,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "reply.send_failed_thread".to_string(),
         DictionaryMessage::new("Échec de l'envoi du message dans le salon.")
             .with_description("Le rustmail n'a pas pu envoyer le message dans le salon du thread."),
-    );
-    dict.messages.insert(
-        "reply.send_failed_dm".to_string(),
-        DictionaryMessage::new("Échec de l'envoi du message en DM à l'utilisateur.")
-            .with_description(
-                "Le rustmail n'a pas pu envoyer le message en message privé à l'utilisateur.",
-            ),
     );
     dict.messages.insert(
         "edit.validation.invalid_format".to_string(),
@@ -337,11 +218,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             ),
     );
     dict.messages.insert(
-        "permission.insufficient_permissions".to_string(),
-        DictionaryMessage::new("Permissions insuffisantes")
-            .with_description("Vous n'avez pas les permissions nécessaires pour cette action"),
-    );
-    dict.messages.insert(
         "server.not_in_community".to_string(),
         DictionaryMessage::new("Utilisateur non trouvé dans le serveur communautaire")
             .with_description("L'utilisateur doit être membre du serveur communautaire"),
@@ -365,16 +241,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         "reply.user_not_found".to_string(),
         DictionaryMessage::new("Utilisateur non trouvé")
             .with_description("L'utilisateur n'existe pas ou n'est pas accessible"),
-    );
-    dict.messages.insert(
-        "config.invalid_configuration".to_string(),
-        DictionaryMessage::new("Configuration invalide")
-            .with_description("La configuration du rustmail est incorrecte"),
-    );
-    dict.messages.insert(
-        "general.unknown_error".to_string(),
-        DictionaryMessage::new("Erreur inconnue : {message}")
-            .with_description("Une erreur inattendue s'est produite"),
     );
     dict.messages
         .insert("general.yes".to_string(), DictionaryMessage::new("Oui"));
@@ -408,16 +274,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             "❌ Cette commande ne peut être utilisée que dans un thread de support",
         )
         .with_description("La commande alert doit être utilisée dans un canal de thread"),
-    );
-    dict.messages.insert(
-        "alert.alert_not_found".to_string(),
-        DictionaryMessage::new("Aucune alerte définie pour ce ticket"),
-    );
-    dict.messages.insert(
-        "command.not_in_thread".to_string(),
-        DictionaryMessage::new(
-            "Cette commande ne peut être utilisée que dans un thread de support",
-        ),
     );
     dict.messages.insert(
         "alert.set_failed".to_string(),
@@ -490,10 +346,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("❌ Cet utilisateur a déjà un thread de support actif"),
     );
     dict.messages.insert(
-        "new_thread.user_has_thread_with_link".to_string(),
-        DictionaryMessage::new("❌ {user} a déjà un thread de support actif\n\n📎 **Lien du thread :** <#{channel_id}>")
-    );
-    dict.messages.insert(
         "new_thread.user_not_found".to_string(),
         DictionaryMessage::new("❌ Utilisateur non trouvé")
             .with_description("L'utilisateur spécifié n'existe pas ou n'est pas accessible"),
@@ -561,13 +413,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Aucun message avec ce numéro n'existe dans ce thread"),
     );
     dict.messages.insert(
-        "command.discord_delete_failed".to_string(),
-        DictionaryMessage::new("❌ Échec de suppression du message depuis Discord")
-            .with_description(
-                "Une erreur s'est produite lors de la suppression du message depuis Discord",
-            ),
-    );
-    dict.messages.insert(
         "delete.database_delete_failed".to_string(),
         DictionaryMessage::new("❌ Échec de suppression du message depuis la base de données")
             .with_description("Une erreur s'est produite lors de la suppression du message depuis la base de données"),
@@ -608,20 +453,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         ),
     );
     dict.messages.insert(
-        "add_staff.role_no_members".to_string(),
-        DictionaryMessage::new("Le rôle {role} n'a aucun membre à ajouter."),
-    );
-    dict.messages.insert(
-        "add_staff.role_too_many".to_string(),
-        DictionaryMessage::new(
-            "Le rôle {role} compte {count} membres, ce qui dépasse la limite de {max}. Ajoutez-les individuellement.",
-        ),
-    );
-    dict.messages.insert(
-        "add_staff.role_everyone_forbidden".to_string(),
-        DictionaryMessage::new("Impossible d'ajouter @everyone à un ticket."),
-    );
-    dict.messages.insert(
         "add_staff.role_remove_success".to_string(),
         DictionaryMessage::new("{count} membre(s) du rôle {role} ont été retirés du ticket."),
     );
@@ -630,20 +461,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new(
             "{removed}/{total} membre(s) du rôle {role} ont été retirés du ticket. {failed} n'ont pas pu être retirés.",
         ),
-    );
-    dict.messages.insert(
-        "add_staff.role_no_members_remove".to_string(),
-        DictionaryMessage::new("Le rôle {role} n'a aucun membre à retirer."),
-    );
-    dict.messages.insert(
-        "add_staff.role_too_many_remove".to_string(),
-        DictionaryMessage::new(
-            "Le rôle {role} compte {count} membres, ce qui dépasse la limite de {max}. Retirez-les individuellement.",
-        ),
-    );
-    dict.messages.insert(
-        "add_staff.role_everyone_forbidden_remove".to_string(),
-        DictionaryMessage::new("Impossible de retirer @everyone d'un ticket."),
     );
     dict.messages.insert(
         "id.show_id".to_string(),
@@ -662,14 +479,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "close.replacing_existing_closure".to_string(),
         DictionaryMessage::new("⚠️ Attention : Une fermeture était déjà programmée dans {old_time}. Elle sera remplacée par la nouvelle."),
-    );
-    dict.messages.insert(
-        "close.no_scheduled_closures_to_cancel".to_string(),
-        DictionaryMessage::new("Aucune fermeture programmée à annuler."),
-    );
-    dict.messages.insert(
-        "close.closure_already_scheduled".to_string(),
-        DictionaryMessage::new("Une fermeture est déjà programmée dans {seconds} secondes. Utilisez !close cancel pour l'annuler."),
     );
     dict.messages.insert(
         "close.closing".to_string(),
@@ -842,10 +651,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("⏰ Rappel pour {roles} !"),
     );
     dict.messages.insert(
-        "reminder.already_complete".to_string(),
-        DictionaryMessage::new("Le rappel **#{reminder_id}** a déjà été complété."),
-    );
-    dict.messages.insert(
         "slash_command.add_reminder_command_description".to_string(),
         DictionaryMessage::new("Ajouter un rappel pour vous-même"),
     );
@@ -876,22 +681,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "reminder_subscription.unsubscribed".to_string(),
         DictionaryMessage::new("Vous êtes maintenant désinscrit des rappels du rôle **{role}**."),
-    );
-    dict.messages.insert(
-        "reminder_subscription.already_subscribed".to_string(),
-        DictionaryMessage::new("Vous êtes déjà inscrit aux rappels du rôle **{role}**."),
-    );
-    dict.messages.insert(
-        "reminder_subscription.already_unsubscribed".to_string(),
-        DictionaryMessage::new("Vous êtes déjà désinscrit des rappels du rôle **{role}**."),
-    );
-    dict.messages.insert(
-        "reminder_subscription.role_required".to_string(),
-        DictionaryMessage::new("Vous devez avoir le rôle **{role}** pour effectuer cette action."),
-    );
-    dict.messages.insert(
-        "reminder_subscription.role_not_found".to_string(),
-        DictionaryMessage::new("Le rôle **{role}** n'existe pas sur ce serveur."),
     );
     dict.messages.insert(
         "reminder_subscription.missing_role".to_string(),
@@ -1057,10 +846,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Format incorrect. Utilisation : `{prefix}remind ou {prefix}rem <HH:MM> [contenu du rappel]`"),
     );
     dict.messages.insert(
-        "take.ticket_already_taken".to_string(),
-        DictionaryMessage::new("Vous avez déjà pris en charge ce ticket."),
-    );
-    dict.messages.insert(
         "take.confirmation".to_string(),
         DictionaryMessage::new("Le ticket est maintenant pris en charge par {staff}.\nA cause de **l’API de Discord**, le changement de nom du salon peut prendre jusqu’à **10 minutes**."),
     );
@@ -1079,10 +864,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "slash_command.release_command_description".to_string(),
         DictionaryMessage::new("Ne plus prendre en charge le ticket actuel"),
-    );
-    dict.messages.insert(
-        "release.ticket_already_taken".to_string(),
-        DictionaryMessage::new("Le ticket n'est pris en charge par personne."),
     );
     dict.messages.insert(
         "release.confirmation".to_string(),
@@ -1289,10 +1070,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Échec de la création du snippet : {error}"),
     );
     dict.messages.insert(
-        "snippet.already_exist".to_string(),
-        DictionaryMessage::new("Le snippet `{key}` existe déjà."),
-    );
-    dict.messages.insert(
         "snippet.updated".to_string(),
         DictionaryMessage::new("Snippet `{key}` modifié avec succès !"),
     );
@@ -1307,10 +1084,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "snippet.deletion_failed".to_string(),
         DictionaryMessage::new("Échec de la suppression du snippet : {error}"),
-    );
-    dict.messages.insert(
-        "snippet.not_found".to_string(),
-        DictionaryMessage::new("Snippet `{key}` introuvable."),
     );
     dict.messages.insert(
         "snippet.list_empty".to_string(),
@@ -2064,18 +1837,8 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Le bot est maintenant en maintenance 🚧."),
     );
     dict.messages.insert(
-        "status.maintenance_mode_active".to_string(),
-        DictionaryMessage::new(
-            "🔧 Le bot est actuellement en mode maintenance. Veuillez réessayer plus tard.",
-        ),
-    );
-    dict.messages.insert(
         "status.maintenance_mode_active_user".to_string(),
         DictionaryMessage::new("🔧 Le système de support est actuellement en maintenance. Votre message n'a pas pu être traité. Veuillez réessayer plus tard."),
-    );
-    dict.messages.insert(
-        "status.maintenance_not_allowed".to_string(),
-        DictionaryMessage::new("Seuls les administrateurs peuvent activer le mode maintenance."),
     );
     dict.messages.insert(
         "status.maintenance_activity".to_string(),
@@ -2102,18 +1865,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
     dict.messages.insert(
         "category.ticket_opened_in".to_string(),
         DictionaryMessage::new("Votre ticket a été ouvert dans **{category}**."),
-    );
-    dict.messages.insert(
-        "category.too_many_enabled".to_string(),
-        DictionaryMessage::new("Trop de catégories activées. Le maximum est {max}."),
-    );
-    dict.messages.insert(
-        "category.not_found".to_string(),
-        DictionaryMessage::new("Catégorie introuvable."),
-    );
-    dict.messages.insert(
-        "category.already_exists".to_string(),
-        DictionaryMessage::new("Une catégorie avec ce nom existe déjà."),
     );
     dict.messages.insert(
         "category.invalid_emoji".to_string(),

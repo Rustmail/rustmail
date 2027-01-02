@@ -10,7 +10,7 @@ use crate::prelude::i18n::*;
 use crate::prelude::types::*;
 use crate::prelude::utils::*;
 use chrono::Utc;
-use serenity::all::{CommandOptionType, CreateCommand, CreateCommandOption, GuildId, UserId};
+use serenity::all::{CommandOptionType, CreateCommand, CreateCommandOption, UserId};
 use std::collections::HashMap;
 
 pub struct ReplyCommand;
@@ -158,8 +158,7 @@ pub async fn send_staff_reply(
         .ok_or(ModmailError::Message(MessageError::MessageEmpty))?;
 
     let user_id = UserId::new(thread.user_id as u64);
-    let community_guild_id = GuildId::new(config.bot.get_community_guild_id());
-    if community_guild_id.member(&ctx.http, user_id).await.is_err() {
+    if !is_community_member(ctx, config, user_id).await? {
         return Err(ModmailError::Thread(ThreadError::UserNotInTheServer(
             thread.user_name.clone(),
         )));
@@ -167,11 +166,11 @@ pub async fn send_staff_reply(
 
     let message_number = allocate_next_message_number(&thread.id, pool)
         .await
-        .map_err(|_| validation_failed("Failed to allocate message number"))?;
+        .map_err(failed_to("number a staff reply"))?;
 
     let mut ticket_status = get_thread_status(&thread.id, pool)
-        .await
-        .ok_or_else(|| validation_failed("Failed to get thread status"))?;
+        .await?
+        .ok_or_else(|| missing_ticket_status(&thread.id))?;
     ticket_status.last_message_by = TicketAuthor::Staff;
     ticket_status.last_message_at = Utc::now().timestamp();
     update_thread_status_db(&thread.id, &ticket_status, pool).await?;
@@ -200,10 +199,7 @@ pub async fn send_staff_reply(
         }
     };
 
-    let (_, dm_message) = staff_reply
-        .send_and_record(invocation, pool)
-        .await
-        .map_err(|_| validation_failed("Failed to send to thread"))?;
+    let (_, dm_message) = staff_reply.send_and_record(invocation, pool).await?;
     if dm_message.is_none() {
         return Err(ModmailError::Command(CommandError::SendDmFailed));
     }

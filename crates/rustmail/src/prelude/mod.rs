@@ -7,6 +7,7 @@ pub mod features;
 pub mod handlers;
 pub mod i18n;
 pub mod modules;
+pub mod notices;
 pub mod panel_commands;
 pub mod types;
 pub mod utils;

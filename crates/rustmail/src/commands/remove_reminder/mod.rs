@@ -69,18 +69,17 @@ impl Command for RemoveReminderCommand {
             .ok_or_else(database_connection_failed)?;
 
         let reminder = get_reminder_by_id(args.id, pool)
-            .await
-            .map_err(|e| ModmailError::Database(DatabaseError::QueryFailed(e.to_string())))?
-            .ok_or_else(|| ModmailError::Database(DatabaseError::NotFound(String::new())))?;
+            .await?
+            .ok_or(ModmailError::Command(CommandError::ReminderNotFound(
+                args.id,
+            )))?;
         if reminder.data.completed {
             return Err(ModmailError::Command(
-                CommandError::ReminderAlreadyCompleted(args.id.to_string()),
+                CommandError::ReminderAlreadyCompleted(args.id),
             ));
         }
 
-        update_reminder_status(&reminder, true, pool)
-            .await
-            .map_err(|e| ModmailError::Database(DatabaseError::QueryFailed(e.to_string())))?;
+        update_reminder_status(&reminder, true, pool).await?;
 
         let mut params = HashMap::new();
         params.insert("id".to_string(), args.id.to_string());

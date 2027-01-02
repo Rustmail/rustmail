@@ -121,27 +121,23 @@ async fn change_role_access(
     invocation: &Invocation,
     config: &Config,
 ) -> ModmailResult<()> {
-    let removing = access.removing();
     if role_id.get() == guild_id.get() {
         return Err(ModmailError::Command(CommandError::StaffRoleIsEveryone {
-            removing,
+            removing: access.removing(),
         }));
     }
 
-    let role = format!("<@&{role_id}>");
     let members = members_with_role(invocation.ctx(), guild_id, role_id).await?;
     if members.is_empty() {
-        return Err(ModmailError::Command(CommandError::StaffRoleHasNoMembers {
-            role,
-            removing,
-        }));
+        return Err(ModmailError::Command(CommandError::StaffRoleHasNoMembers(
+            role_id,
+        )));
     }
     if members.len() > MAX_ROLE_MEMBERS {
         return Err(ModmailError::Command(CommandError::StaffRoleTooLarge {
-            role,
+            role: role_id,
             count: members.len(),
             max: MAX_ROLE_MEMBERS,
-            removing,
         }));
     }
 
@@ -150,7 +146,7 @@ async fn change_role_access(
     let failed = total - changed;
 
     let params = HashMap::from([
-        ("role".to_string(), role),
+        ("role".to_string(), format!("<@&{role_id}>")),
         ("count".to_string(), changed.to_string()),
         (
             access.changed_count_param().to_string(),
@@ -184,9 +180,7 @@ async fn guild_has_role(ctx: &Context, guild_id: GuildId, role_id: RoleId) -> Mo
     if let Some(guild) = ctx.cache.guild(guild_id) {
         return Ok(guild.roles.contains_key(&role_id));
     }
-    let guild = guild_id.to_partial_guild(&ctx.http).await.map_err(|_| {
-        ModmailError::Discord(DiscordError::ApiError("Guild not found".to_string()))
-    })?;
+    let guild = guild_id.to_partial_guild(&ctx.http).await?;
     Ok(guild.roles.contains_key(&role_id))
 }
 
@@ -201,14 +195,7 @@ async fn members_with_role(
     let mut after: Option<UserId> = None;
 
     loop {
-        let page = guild_id
-            .members(&ctx.http, Some(PAGE_LIMIT), after)
-            .await
-            .map_err(|_| {
-                ModmailError::Discord(DiscordError::ApiError(
-                    "Failed to fetch guild members".to_string(),
-                ))
-            })?;
+        let page = guild_id.members(&ctx.http, Some(PAGE_LIMIT), after).await?;
 
         let last_id = page.last().map(|m| m.user.id);
         let page_len = page.len();

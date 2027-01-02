@@ -12,6 +12,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use std::fmt::Display;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -26,8 +27,12 @@ async fn pool(bot_state: &Arc<Mutex<BotState>>) -> Result<SqlitePool, (StatusCod
     }
 }
 
-fn internal(e: impl ToString) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+fn internal(cause: impl Display) -> (StatusCode, String) {
+    eprintln!("{cause}");
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "The categories could not be read or changed".to_string(),
+    )
 }
 
 #[derive(Serialize, Deserialize)]

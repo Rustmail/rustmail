@@ -44,12 +44,8 @@ inactivity_timeout = 0
 default_language = "en"
 
 [error_handling]
-show_detailed_errors = false
-log_errors = true
-send_error_embeds = true
-auto_delete_error_messages = true
+auto_delete_error_messages = false
 error_message_ttl = 30
-display_errors = true
 
 [notifications]
 show_success_on_edit = false

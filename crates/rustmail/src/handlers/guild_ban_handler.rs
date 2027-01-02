@@ -1,6 +1,7 @@
 use crate::db::repr::{BannedUser, TrackedMember};
 use crate::prelude::config::*;
 use crate::prelude::db::*;
+use crate::prelude::errors::*;
 use chrono::Utc;
 use serenity::all::audit_log::Action;
 use serenity::all::{Context, EventHandler, GuildId, Member, MemberAction, User, UserId};
@@ -135,9 +136,7 @@ impl EventHandler for GuildBanHandler {
         let user_id_str = banned_user.id.to_string();
         let now = Utc::now().timestamp();
 
-        let tracked = get_tracked_member(&guild_id_str, &user_id_str, pool)
-            .await
-            .unwrap_or(None);
+        let tracked = found_or_logged(get_tracked_member(&guild_id_str, &user_id_str, pool).await);
 
         let (banned_by, ban_reason) = fetch_ban_audit(&ctx, guild_id, banned_user.id.get()).await;
 

@@ -196,7 +196,7 @@ async fn handle_dm_reaction_to_thread(
         .ok_or("Database pool not available")?;
 
     let user_id = reaction.user_id.unwrap_or_default();
-    let thread_channel_id = match get_thread_channel_by_user_id(user_id, pool).await {
+    let thread_channel_id = match get_thread_channel_by_user_id(user_id, pool).await? {
         Some(id) => id,
         None => return Ok(()),
     };
@@ -282,7 +282,7 @@ async fn handle_dm_reaction_remove_from_thread(
         .ok_or("Database pool not available")?;
 
     let user_id = reaction.user_id.unwrap_or_default();
-    let thread_channel_id = match get_thread_channel_by_user_id(user_id, pool).await {
+    let thread_channel_id = match get_thread_channel_by_user_id(user_id, pool).await? {
         Some(id) => id,
         None => return Ok(()),
     };

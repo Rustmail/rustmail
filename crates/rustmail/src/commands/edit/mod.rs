@@ -80,17 +80,17 @@ impl Command for EditCommand {
         let staff = invocation.user();
         let ticket = current_ticket(invocation, pool).await?;
 
-        let ids = get_message_ids_by_number(args.number, staff.id, &ticket.id, pool)
-            .await
-            .ok_or_else(|| message_not_found(&args.number.to_string()))?;
-        let inbox_message_id = ids
-            .inbox_message_id
-            .ok_or_else(|| message_not_found(&args.number.to_string()))?;
-        let original = get_thread_message_by_inbox_message_id(&inbox_message_id, pool)
-            .await
-            .map_err(|_| permission_denied())?;
+        let no_such_reply =
+            || ModmailError::Message(MessageError::NoStaffReplyNumbered(args.number));
+        let ids = get_message_ids_by_number(args.number, &ticket.id, pool)
+            .await?
+            .ok_or_else(no_such_reply)?;
+        let inbox_message_id = ids.inbox_message_id.ok_or_else(no_such_reply)?;
+        let original = get_thread_message_by_inbox_message_id(&inbox_message_id, pool).await?;
         if original.user_id != staff.id.get() as i64 {
-            return Err(permission_denied());
+            return Err(ModmailError::Permission(
+                PermissionError::NotTheAuthorOfTheReply,
+            ));
         }
 
         MessageBuilder::begin_staff_reply(
@@ -106,7 +106,8 @@ impl Command for EditCommand {
         .to_thread(invocation.channel_id())
         .to_user(UserId::new(ticket.user_id as u64))
         .edit_sent(
-            parse_message_id(&inbox_message_id).ok_or_else(|| message_not_found(""))?,
+            parse_message_id(&inbox_message_id)
+                .ok_or_else(|| message_not_found(&inbox_message_id))?,
             ids.dm_message_id.as_deref().and_then(parse_message_id),
         )
         .await?;

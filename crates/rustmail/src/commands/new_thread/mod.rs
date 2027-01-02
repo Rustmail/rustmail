@@ -9,9 +9,10 @@ use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
 use serenity::all::{
-    ChannelId, ChannelType, CommandOptionType, CommandType, CreateChannel, CreateCommand,
-    CreateCommandOption, GuildId, UserId,
+    ChannelId, ChannelType, CommandOptionType, CommandType, Context, CreateChannel, CreateCommand,
+    CreateCommandOption, GuildId, User, UserId,
 };
+use sqlx::SqlitePool;
 use std::collections::HashMap;
 
 pub struct NewThreadCommand;
@@ -82,18 +83,7 @@ impl Command for NewThreadCommand {
             .ok_or_else(database_connection_failed)?;
         let ctx = invocation.ctx();
 
-        let user = user_id
-            .to_user(ctx)
-            .await
-            .map_err(|_| ModmailError::Discord(DiscordError::UserNotFound))?;
-        if user.bot {
-            return Err(ModmailError::Discord(DiscordError::UserIsABot));
-        }
-        if let Some(channel_id) = get_thread_channel_by_user_id(user_id, pool).await {
-            return Err(ModmailError::Command(
-                CommandError::UserHasAlreadyAThreadWithLink(user.name.clone(), channel_id),
-            ));
-        }
+        let user = user_without_ticket(ctx, user_id, pool).await?;
 
         let channel = GuildId::new(config.bot.get_staff_guild_id())
             .create_channel(
@@ -103,15 +93,13 @@ impl Command for NewThreadCommand {
                     .category(ChannelId::new(config.thread.inbox_category_id)),
             )
             .await
-            .map_err(|_| ModmailError::Discord(DiscordError::ChannelCreationFailed))?;
+            .map_err(failed_to("create the channel of a ticket"))?;
 
         if let Err(e) =
             create_thread_for_user(&channel, user_id.get() as i64, &user.name, true, pool).await
         {
             let _ = channel.delete(&ctx.http).await;
-            return Err(ModmailError::Database(DatabaseError::InsertFailed(
-                e.to_string(),
-            )));
+            return Err(e.into());
         }
 
         post_ticket_recap(ctx, config, channel.id, user_id, &user.name).await;
@@ -128,4 +116,30 @@ impl Command for NewThreadCommand {
             .await?;
         Ok(())
     }
+}
+
+pub async fn user_without_ticket(
+    ctx: &Context,
+    user_id: UserId,
+    pool: &SqlitePool,
+) -> ModmailResult<User> {
+    const UNKNOWN_USER: isize = 10013;
+
+    let user = user_id
+        .to_user(ctx)
+        .await
+        .map_err(|error| match discord_error_code(&error) {
+            Some(UNKNOWN_USER) => ModmailError::Discord(DiscordError::UserNotFound),
+            _ => error.into(),
+        })?;
+    if user.bot {
+        return Err(ModmailError::Discord(DiscordError::UserIsABot));
+    }
+    if let Some(channel_id) = get_thread_channel_by_user_id(user_id, pool).await? {
+        return Err(ModmailError::Command(CommandError::UserAlreadyHasATicket {
+            username: user.name,
+            channel: ticket_channel_id(&channel_id)?,
+        }));
+    }
+    Ok(user)
 }

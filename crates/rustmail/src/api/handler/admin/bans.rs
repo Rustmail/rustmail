@@ -64,9 +64,10 @@ pub async fn handle_list_bans(State(bot_state): State<Arc<Mutex<BotState>>>) -> 
     let users = match get_all_banned_users(&community_guild_id.to_string(), &pool).await {
         Ok(users) => users,
         Err(e) => {
+            eprintln!("{e}");
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({"error": format!("Failed to fetch banned users: {}", e)})),
+                Json(serde_json::json!({"error": "Failed to fetch banned users"})),
             )
                 .into_response();
         }

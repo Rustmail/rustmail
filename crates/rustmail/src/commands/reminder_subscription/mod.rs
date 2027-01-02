@@ -96,7 +96,7 @@ pub async fn change_reminder_subscription(
     let member = guild_id
         .member(ctx, invocation.user_id())
         .await
-        .map_err(|_| ModmailError::Discord(DiscordError::UserNotFound))?;
+        .map_err(failed_to("find the roles of a staff member"))?;
     if !member.roles.contains(&role_id) {
         return Err(ModmailError::Command(CommandError::ReminderRoleRequired(
             role_name,
@@ -145,9 +145,7 @@ pub async fn guild_roles(
             .map(|(id, role)| (*id, role.name.clone()))
             .collect());
     }
-    let roles = guild_id.roles(&ctx.http).await.map_err(|_| {
-        ModmailError::Discord(DiscordError::ApiError("Guild not found".to_string()))
-    })?;
+    let roles = guild_id.roles(&ctx.http).await?;
     Ok(roles
         .into_iter()
         .map(|(id, role)| (id, role.name))

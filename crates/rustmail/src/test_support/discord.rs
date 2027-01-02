@@ -1,9 +1,9 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
-use serenity::all::{ChannelId, Http, HttpBuilder, Permissions};
+use serenity::all::{ApplicationId, ChannelId, Http, HttpBuilder, Permissions};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,9 +23,28 @@ pub async fn serve(app: Router) -> String {
     format!("http://{address}")
 }
 
+pub const APPLICATION_ID: u64 = 1;
+
+const EPHEMERAL: u64 = 1 << 6;
+
 struct WrittenMessage {
+    id: u64,
     channel_id: u64,
     payload: Value,
+    only_visible_to: Option<u64>,
+}
+
+struct StartedInteraction {
+    channel_id: u64,
+    user_id: u64,
+    answer: InteractionAnswer,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum InteractionAnswer {
+    Missing,
+    Thinking { private: bool },
+    Given,
 }
 
 struct Guild {
@@ -40,6 +59,7 @@ struct Guild {
     written_messages: Vec<WrittenMessage>,
     received_messages: HashMap<u64, Value>,
     received_messages_are_unreadable: bool,
+    interactions: HashMap<String, StartedInteraction>,
 }
 
 type SharedGuild = Arc<Mutex<Guild>>;
@@ -68,6 +88,7 @@ impl FakeDiscord {
             written_messages: Vec::new(),
             received_messages: HashMap::new(),
             received_messages_are_unreadable: false,
+            interactions: HashMap::new(),
         }));
 
         let app = Router::new()
@@ -82,17 +103,26 @@ impl FakeDiscord {
             .route("/api/v10/channels/{channel}/messages", post(create_message))
             .route(
                 "/api/v10/channels/{channel}/messages/{message}",
-                get(get_message).patch(edit_message),
+                get(get_message).patch(edit_message).delete(delete_message),
             )
             .route(
                 "/api/v10/interactions/{interaction}/{token}/callback",
                 post(answer_interaction),
+            )
+            .route(
+                "/api/v10/webhooks/{application}/{token}",
+                post(follow_up_interaction),
+            )
+            .route(
+                "/api/v10/webhooks/{application}/{token}/messages/@original",
+                delete(delete_interaction_answer),
             )
             .route("/api/v10/users/@me/channels", post(open_dm_channel))
             .with_state(guild.clone());
         let url = serve(app).await;
 
         let http = HttpBuilder::new("token")
+            .application_id(ApplicationId::new(APPLICATION_ID))
             .proxy(&url)
             .ratelimiter_disabled(true)
             .build();
@@ -111,7 +141,34 @@ impl FakeDiscord {
     }
 
     pub fn written_messages_in(&self, channel_id: ChannelId) -> Vec<Value> {
-        self.written_messages_where(|message| message.channel_id == channel_id.get())
+        self.written_messages_where(|message| {
+            message.channel_id == channel_id.get() && message.only_visible_to.is_none()
+        })
+    }
+
+    pub fn messages_only_visible_to(&self, user_id: u64) -> Vec<Value> {
+        self.written_messages_where(|message| message.only_visible_to == Some(user_id))
+    }
+
+    pub fn shows_thinking(&self) -> bool {
+        let guild = self.guild.lock().unwrap();
+        guild
+            .interactions
+            .values()
+            .any(|interaction| matches!(interaction.answer, InteractionAnswer::Thinking { .. }))
+    }
+
+    pub fn start_interaction(&self, channel_id: ChannelId, user_id: u64) -> String {
+        let token = format!("token-{}", unique_id());
+        self.guild.lock().unwrap().interactions.insert(
+            token.clone(),
+            StartedInteraction {
+                channel_id: channel_id.get(),
+                user_id,
+                answer: InteractionAnswer::Missing,
+            },
+        );
+        token
     }
 
     fn written_messages_where(&self, wanted: impl Fn(&WrittenMessage) -> bool) -> Vec<Value> {
@@ -192,6 +249,23 @@ impl FakeDiscord {
         dm
     }
 
+    pub fn add_staff_member(&self) -> u64 {
+        let sees_the_inbox = self.add_role(Permissions::VIEW_CHANNEL);
+        self.add_member(&[sees_the_inbox])
+    }
+
+    pub fn write_from(&self, user_id: u64, channel_id: ChannelId, content: &str) -> Value {
+        let id = unique_id();
+        let mut written = message(id, channel_id.get(), user(user_id), content);
+        written["guild_id"] = json!(self.guild_id.to_string());
+        self.guild
+            .lock()
+            .unwrap()
+            .received_messages
+            .insert(id, written.clone());
+        written
+    }
+
     pub fn delete_received_messages(&self) {
         self.guild.lock().unwrap().received_messages.clear();
     }
@@ -208,6 +282,12 @@ impl FakeDiscord {
 
     pub fn make_new_channels_read_only(&self) {
         self.guild.lock().unwrap().new_channels_are_read_only = true;
+    }
+
+    pub fn refuse_dms_to(&self, user_id: u64) {
+        let mut guild = self.guild.lock().unwrap();
+        let dm_channel = guild.dm_channel_with(user_id).get();
+        guild.read_only_channels.insert(dm_channel);
     }
 
     pub fn delete_channel(&self, channel_id: ChannelId) {
@@ -398,8 +478,102 @@ async fn get_message(
     found_or(guild.received_messages.get(&message_id), 10008)
 }
 
-async fn answer_interaction() -> StatusCode {
-    StatusCode::NO_CONTENT
+async fn answer_interaction(
+    State(guild): State<SharedGuild>,
+    Path((_, token)): Path<(u64, String)>,
+    Json(response): Json<Value>,
+) -> (StatusCode, Json<Value>) {
+    const MESSAGE: u64 = 4;
+    const THINKING: u64 = 5;
+    const INTERACTION_ALREADY_ACKNOWLEDGED: u32 = 40060;
+
+    let mut guild = guild.lock().unwrap();
+    let interaction = guild.interactions.get_mut(&token).expect("interaction");
+    if interaction.answer != InteractionAnswer::Missing {
+        return refused(StatusCode::BAD_REQUEST, INTERACTION_ALREADY_ACKNOWLEDGED);
+    }
+    let private = is_ephemeral(&response["data"]);
+    let only_visible_to = private.then_some(interaction.user_id);
+    let channel_id = interaction.channel_id;
+    let kind = response["type"].as_u64().expect("response type");
+    interaction.answer = match kind {
+        THINKING => InteractionAnswer::Thinking { private },
+        _ => InteractionAnswer::Given,
+    };
+    if kind == MESSAGE {
+        guild.written_messages.push(WrittenMessage {
+            id: unique_id(),
+            channel_id,
+            payload: response["data"].clone(),
+            only_visible_to,
+        });
+    }
+    (StatusCode::NO_CONTENT, Json(Value::Null))
+}
+
+async fn follow_up_interaction(
+    State(guild): State<SharedGuild>,
+    Path((_, token)): Path<(u64, String)>,
+    Json(payload): Json<Value>,
+) -> (StatusCode, Json<Value>) {
+    const UNKNOWN_WEBHOOK: u32 = 10015;
+
+    let mut guild = guild.lock().unwrap();
+    let interaction = guild.interactions.get_mut(&token).expect("interaction");
+    let private = match interaction.answer {
+        InteractionAnswer::Missing => return refused(StatusCode::NOT_FOUND, UNKNOWN_WEBHOOK),
+        InteractionAnswer::Thinking { private } => private,
+        InteractionAnswer::Given => is_ephemeral(&payload),
+    };
+    interaction.answer = InteractionAnswer::Given;
+    let only_visible_to = private.then_some(interaction.user_id);
+    let channel_id = interaction.channel_id;
+    let id = unique_id();
+    let content = payload["content"].as_str().unwrap_or_default();
+    let message = message(id, channel_id, user(APPLICATION_ID), content);
+    guild.written_messages.push(WrittenMessage {
+        id,
+        channel_id,
+        payload,
+        only_visible_to,
+    });
+    (StatusCode::OK, Json(message))
+}
+
+async fn delete_interaction_answer(
+    State(guild): State<SharedGuild>,
+    Path((_, token)): Path<(u64, String)>,
+) -> (StatusCode, Json<Value>) {
+    let mut guild = guild.lock().unwrap();
+    let interaction = guild.interactions.get_mut(&token).expect("interaction");
+    match interaction.answer {
+        InteractionAnswer::Thinking { .. } => {
+            interaction.answer = InteractionAnswer::Given;
+            (StatusCode::NO_CONTENT, Json(Value::Null))
+        }
+        InteractionAnswer::Missing | InteractionAnswer::Given => found_or(None, 10008),
+    }
+}
+
+fn is_ephemeral(payload: &Value) -> bool {
+    payload["flags"].as_u64().unwrap_or_default() & EPHEMERAL != 0
+}
+
+async fn delete_message(
+    State(guild): State<SharedGuild>,
+    Path((_, message_id)): Path<(u64, u64)>,
+) -> (StatusCode, Json<Value>) {
+    let mut guild = guild.lock().unwrap();
+    let count = guild.written_messages.len();
+    guild
+        .written_messages
+        .retain(|message| message.id != message_id);
+    let was_received = guild.received_messages.remove(&message_id).is_some();
+    if was_received || guild.written_messages.len() < count {
+        (StatusCode::NO_CONTENT, Json(Value::Null))
+    } else {
+        found_or(None, 10008)
+    }
 }
 
 async fn create_message(
@@ -434,8 +608,10 @@ fn write_message(
     let content = payload["content"].as_str().unwrap_or_default();
     let message = message(message_id, channel_id, user(1), content);
     guild.written_messages.push(WrittenMessage {
+        id: message_id,
         channel_id,
         payload,
+        only_visible_to: None,
     });
     (StatusCode::OK, Json(message))
 }

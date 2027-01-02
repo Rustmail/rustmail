@@ -3,9 +3,11 @@ use crate::prelude::commands::*;
 use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::handlers::*;
+use crate::prelude::types::*;
 use serde_json::{Value, json};
-use serenity::all::{ChannelId, EventHandler, Interaction};
+use serenity::all::{ChannelId, EventHandler, Interaction, Message};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 pub const WELCOME: &str = "Welcome";
 pub const NOT_DELIVERED: &str = "Your message did not reach the team. You can send it again.";
@@ -15,6 +17,7 @@ pub struct Bot {
     pub inbox: ChannelId,
     pub db: TestDb,
     pub config: Config,
+    pub maintenance_mode: Arc<AtomicBool>,
 }
 
 impl Bot {
@@ -33,7 +36,31 @@ impl Bot {
             inbox,
             db,
             config,
+            maintenance_mode: Arc::default(),
         }
+    }
+
+    fn every_command(&self) -> Arc<CommandRegistry> {
+        let (_, shutdown) = tokio::sync::watch::channel(false);
+        let services = CommandServices {
+            shutdown: Arc::new(shutdown),
+            pagination: PaginationStore::default(),
+            maintenance_mode: self.maintenance_mode.clone(),
+        };
+        let mut registry = CommandRegistry::with_disabled(&[]);
+        register_all(&mut registry, &services);
+        Arc::new(registry)
+    }
+
+    pub async fn send(&self, interaction: Interaction) {
+        let handler = InteractionHandler::new(
+            &self.config,
+            self.every_command(),
+            Arc::default(),
+            self.maintenance_mode.clone(),
+        );
+        let ctx = event_context(self.discord.http.clone()).await;
+        handler.interaction_create(ctx, interaction).await;
     }
 
     pub async fn open_ticket_with(&self, user_id: u64) -> ChannelId {
@@ -74,16 +101,101 @@ impl Bot {
         handler.message(ctx, dm).await;
     }
 
-    pub async fn receive_click(&self, user_id: u64, label: &str) {
-        let click = self.click_on_last_button(user_id, label);
-        let handler = InteractionHandler::new(
+    pub async fn receive_text_command(&self, channel_id: ChannelId, content: &str) -> u64 {
+        self.receive_text_command_from(self.discord.owner_id, channel_id, content)
+            .await
+    }
+
+    pub async fn receive_text_command_from(
+        &self,
+        user_id: u64,
+        channel_id: ChannelId,
+        content: &str,
+    ) -> u64 {
+        let typed = self.discord.write_from(user_id, channel_id, content);
+        let typed: Message = serde_json::from_value(typed).expect("typed command");
+        let typed_id = typed.id.get();
+        let handler = GuildMessagesHandler::new(
             &self.config,
-            Arc::new(CommandRegistry::with_disabled(&[])),
-            Arc::default(),
-            Arc::default(),
+            self.every_command(),
+            self.maintenance_mode.clone(),
         );
         let ctx = event_context(self.discord.http.clone()).await;
-        handler.interaction_create(ctx, click).await;
+        handler.message(ctx, typed).await;
+        typed_id
+    }
+
+    pub async fn receive_click(&self, user_id: u64, label: &str) {
+        self.send(self.click_on_last_button(user_id, label)).await;
+    }
+
+    pub async fn receive_slash_command(
+        &self,
+        channel_id: ChannelId,
+        user_id: u64,
+        name: &str,
+        options: Value,
+    ) {
+        let data = json!({ "id": "1", "name": name, "type": 1, "options": options });
+        self.receive_guild_interaction(channel_id, user_id, 2, data)
+            .await;
+    }
+
+    pub async fn receive_click_in(&self, channel_id: ChannelId, user_id: u64, custom_id: &str) {
+        let data = json!({ "custom_id": custom_id, "component_type": 2 });
+        self.receive_guild_interaction(channel_id, user_id, 3, data)
+            .await;
+    }
+
+    pub async fn receive_form_in(
+        &self,
+        channel_id: ChannelId,
+        user_id: u64,
+        custom_id: &str,
+        field: &str,
+        typed: &str,
+    ) {
+        let input = json!({ "type": 4, "custom_id": field, "value": typed });
+        let data = json!({
+            "custom_id": custom_id,
+            "components": [{ "type": 1, "components": [input] }],
+        });
+        self.receive_guild_interaction(channel_id, user_id, 5, data)
+            .await;
+    }
+
+    async fn receive_guild_interaction(
+        &self,
+        channel_id: ChannelId,
+        user_id: u64,
+        kind: u8,
+        data: Value,
+    ) {
+        let interaction = json!({
+            "id": unique_id().to_string(),
+            "application_id": APPLICATION_ID.to_string(),
+            "type": kind,
+            "data": data,
+            "guild_id": self.discord.guild_id.to_string(),
+            "channel_id": channel_id.to_string(),
+            "member": {
+                "user": user(user_id),
+                "roles": [],
+                "joined_at": "2026-01-01T00:00:00+00:00",
+                "deaf": false,
+                "mute": false,
+                "flags": 0,
+                "permissions": "0",
+            },
+            "token": self.discord.start_interaction(channel_id, user_id),
+            "version": 1,
+            "message": message(unique_id(), channel_id.get(), user(1), ""),
+            "locale": "en-US",
+            "entitlements": [],
+            "attachment_size_limit": 10_485_760,
+        });
+        self.send(serde_json::from_value(interaction).expect("interaction"))
+            .await;
     }
 
     fn click_on_last_button(&self, user_id: u64, label: &str) -> Interaction {
@@ -97,12 +209,12 @@ impl Bot {
             .expect("button");
         let click = json!({
             "id": unique_id().to_string(),
-            "application_id": "1",
+            "application_id": APPLICATION_ID.to_string(),
             "type": 3,
             "data": { "custom_id": button["custom_id"], "component_type": 2 },
             "channel_id": dm_channel.to_string(),
             "user": user(user_id),
-            "token": "token",
+            "token": self.discord.start_interaction(dm_channel, user_id),
             "version": 1,
             "message": message(unique_id(), dm_channel.get(), user(1), ""),
             "locale": "en-US",

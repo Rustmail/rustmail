@@ -9,7 +9,7 @@ use serenity::all::{
     CreateEmbedAuthor, CreateEmbedFooter, CreateInteractionResponseFollowup, CreateMessage,
     EditMessage, Message, MessageId, RoleId, Timestamp, UserId,
 };
-use serenity::builder::{CreateActionRow, CreateInteractionResponseMessage};
+use serenity::builder::CreateActionRow;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -434,13 +434,9 @@ impl<'a> MessageBuilder<'a> {
 
         let message = match target {
             MessageTarget::Channel(channel_id) => {
-                let db_thread_id =
-                    match get_thread_by_channel_id(&channel_id.to_string(), pool).await {
-                        Some(thread) => Some(thread.id.clone()),
-                        None => None,
-                    };
-
-                thread_id = db_thread_id;
+                thread_id =
+                    found_or_logged(get_thread_by_channel_id(&channel_id.to_string(), pool).await)
+                        .map(|thread| thread.id);
 
                 let message = match channel_id.send_message(&self.ctx.http, message).await {
                     Ok(message) => message,
@@ -560,32 +556,6 @@ impl<'a> MessageBuilder<'a> {
         clippy::disallowed_methods,
         reason = "conversation messages and the owner's texts are not Notices"
     )]
-    pub async fn build_interaction_message(&self) -> CreateInteractionResponseMessage {
-        let mut message = CreateInteractionResponseMessage::new();
-
-        if self.should_use_embed().await {
-            message = message.embed(self.build_embed().await);
-            message = message.content("");
-        } else {
-            let content = self.build_plain_message();
-            if !content.is_empty() {
-                message = message.content(content);
-            }
-        }
-
-        if let Some(components) = &self.components {
-            message = message.components(components.clone());
-        }
-
-        message = message.ephemeral(self.ephemeral);
-
-        message
-    }
-
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "conversation messages and the owner's texts are not Notices"
-    )]
     pub async fn build_interaction_message_followup(&self) -> CreateInteractionResponseFollowup {
         let mut message = CreateInteractionResponseFollowup::new();
 
@@ -640,10 +610,11 @@ impl<'a> MessageBuilder<'a> {
             .map_err(ModmailError::from)?;
 
         if to_be_recorded {
-            let thread_id = get_thread_by_channel_id(&command.channel_id.to_string(), pool)
-                .await
-                .map(|t| t.id)
-                .unwrap_or_default();
+            let thread_id = found_or_logged(
+                get_thread_by_channel_id(&command.channel_id.to_string(), pool).await,
+            )
+            .map(|t| t.id)
+            .unwrap_or_default();
 
             let _ = insert_staff_message(
                 self.ctx,

@@ -1,5 +1,6 @@
 use crate::prelude::config::*;
 use crate::prelude::db::*;
+use crate::prelude::errors::*;
 use crate::prelude::modules::*;
 use async_trait::async_trait;
 use serenity::all::{Context, GuildChannel, Message};
@@ -34,11 +35,10 @@ impl EventHandler for GuildHandler {
         };
 
         if is_an_opened_ticket_channel(channel.id, pool).await {
-            let thread = match get_thread_by_channel_id(&channel.id.to_string(), pool).await {
-                Some(thread) => thread,
-                None => {
-                    return;
-                }
+            let Some(thread) =
+                found_or_logged(get_thread_by_channel_id(&channel.id.to_string(), pool).await)
+            else {
+                return;
             };
 
             let closed_by = "deleted_by_client".to_string();

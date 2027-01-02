@@ -3,21 +3,17 @@ use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::modules::*;
 use crate::prelude::types::*;
+use crate::prelude::utils::*;
 use sqlx::SqlitePool;
 
 pub async fn current_ticket(invocation: &Invocation, pool: &SqlitePool) -> ModmailResult<Thread> {
-    if !is_a_ticket_channel(invocation.channel_id(), pool).await {
-        return Err(ModmailError::Thread(ThreadError::NotAThreadChannel));
-    }
-    get_thread_by_channel_id(&invocation.channel_id().to_string(), pool)
-        .await
-        .ok_or_else(thread_not_found)
+    fetch_thread(pool, &invocation.channel_id().to_string()).await
 }
 
 pub async fn ticket_status(ticket: &Thread, pool: &SqlitePool) -> ModmailResult<TicketState> {
     get_thread_status(&ticket.id, pool)
-        .await
-        .ok_or_else(thread_not_found)
+        .await?
+        .ok_or_else(|| missing_ticket_status(&ticket.id))
 }
 
 pub enum ChannelRename {

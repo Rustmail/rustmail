@@ -1,8 +1,11 @@
+use super::with_its_causes;
 use serenity::Error as SerenityError;
+use serenity::all::{ChannelId, RoleId};
 use sqlx::Error as SqlxError;
 use std::error;
 use std::fmt;
 use std::io;
+use std::time::Duration;
 
 #[derive(Debug, Clone)]
 pub enum ModmailError {
@@ -18,8 +21,6 @@ pub enum ModmailError {
 
     Config(ConfigError),
 
-    Validation(ValidationError),
-
     Permission(PermissionError),
 
     Generic(String),
@@ -30,16 +31,14 @@ pub enum DatabaseError {
     ConnectionFailed,
     QueryFailed(String),
     NotFound(String),
-    InsertFailed(String),
 }
 
 #[derive(Debug, Clone)]
 pub enum DiscordError {
     ApiError(String),
+    InvalidUserId(String),
     UserNotFound,
     UserIsABot,
-    ChannelCreationFailed,
-    FailedToFetchCategories,
     CategoryFull,
     ShardManagerNotFound,
 }
@@ -50,17 +49,21 @@ pub enum CommandError {
     MissingArguments,
     InvalidArguments(String),
     UnknownCommand(String),
-    NotInThread(),
-    UserHasAlreadyAThreadWithLink(String, String),
-    ClosureAlreadyScheduled(i64),
-    NoSchedulableClosureToCancel,
+    UnderMaintenance,
+    UserAlreadyHasATicket {
+        username: String,
+        channel: ChannelId,
+    },
+    ClosureAlreadyScheduled {
+        closes_in: Duration,
+    },
+    NoScheduledClosure,
     SendDmFailed,
-    DiscordDeleteFailed,
     AlertDoesNotExist,
+    AlertAlreadySet,
     InvalidReminderFormat,
     TicketAlreadyTaken,
     TicketAlreadyReleased,
-    AlertSetFailed,
     SnippetNotFound(String),
     SnippetAlreadyExists(String),
     InvalidSnippetKeyFormat,
@@ -72,12 +75,13 @@ pub enum CommandError {
     ReminderAlreadyUnsubscribed(String),
     ReminderRoleRequired(String),
     ReminderRoleNotFound(String),
-    ReminderAlreadyCompleted(String),
+    ReminderNotFound(i64),
+    ReminderAlreadyCompleted(i64),
     Usage {
         key: &'static str,
     },
-    TicketCategoryNotFound,
-    TicketCategoryAlreadyExists,
+    TicketCategoryNotFound(String),
+    TicketCategoryAlreadyExists(String),
     TooManyEnabledTicketCategories {
         max: usize,
     },
@@ -85,30 +89,30 @@ pub enum CommandError {
     StaffRoleIsEveryone {
         removing: bool,
     },
-    StaffRoleHasNoMembers {
-        role: String,
-        removing: bool,
-    },
+    StaffRoleHasNoMembers(RoleId),
     StaffRoleTooLarge {
-        role: String,
+        role: RoleId,
         count: usize,
         max: usize,
-        removing: bool,
     },
 }
 
 #[derive(Debug, Clone)]
 pub enum ThreadError {
-    ThreadNotFound,
     UserNotInTheServer(String),
     UserStillInServer,
     NotAThreadChannel,
-    CategoryNotFound,
+    NotInTheInboxCategory,
+    NotALeftoverChannel,
+    ActionInProgress,
+    DiscordCategoryNotFound(String),
 }
 
 #[derive(Debug, Clone)]
 pub enum MessageError {
     MessageNotFound(String),
+    NoStaffReplyNumbered(i64),
+    NotAStaffReply,
     MessageEmpty,
     EditFailed(String),
     DmAccessFailed(String),
@@ -121,13 +125,9 @@ pub enum ConfigError {
 }
 
 #[derive(Debug, Clone)]
-pub enum ValidationError {
-    InvalidInput(String),
-}
-
-#[derive(Debug, Clone)]
 pub enum PermissionError {
-    InsufficientPermissions,
+    NotStaff,
+    NotTheAuthorOfTheReply,
 }
 
 impl fmt::Display for ModmailError {
@@ -136,10 +136,9 @@ impl fmt::Display for ModmailError {
             ModmailError::Database(err) => write!(f, "Database error: {}", err),
             ModmailError::Discord(err) => write!(f, "Discord error: {}", err),
             ModmailError::Command(err) => write!(f, "Command error: {}", err),
-            ModmailError::Thread(err) => write!(f, "Thread error: {}", err),
+            ModmailError::Thread(err) => write!(f, "Ticket error: {}", err),
             ModmailError::Message(err) => write!(f, "Message error: {}", err),
             ModmailError::Config(err) => write!(f, "Config error: {}", err),
-            ModmailError::Validation(err) => write!(f, "Validation error: {}", err),
             ModmailError::Permission(err) => write!(f, "Permission error: {}", err),
             ModmailError::Generic(msg) => write!(f, "{}", msg),
         }
@@ -152,7 +151,6 @@ impl fmt::Display for DatabaseError {
             DatabaseError::ConnectionFailed => write!(f, "Failed to connect to database"),
             DatabaseError::QueryFailed(query) => write!(f, "Query failed: {}", query),
             DatabaseError::NotFound(item) => write!(f, "Not found: {}", item),
-            DatabaseError::InsertFailed(item) => write!(f, "Failed to insert: {}", item),
         }
     }
 }
@@ -161,10 +159,9 @@ impl fmt::Display for DiscordError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DiscordError::ApiError(msg) => write!(f, "Discord API error: {}", msg),
+            DiscordError::InvalidUserId(typed) => write!(f, "Not a user ID: {}", typed),
             DiscordError::UserNotFound => write!(f, "User not found"),
-            DiscordError::UserIsABot => write!(f, "User is a rustmail"),
-            DiscordError::ChannelCreationFailed => write!(f, "Failed to create channel"),
-            DiscordError::FailedToFetchCategories => write!(f, "Failed to fetch categories"),
+            DiscordError::UserIsABot => write!(f, "User is a bot"),
             DiscordError::CategoryFull => write!(f, "Discord category has too many channels"),
             DiscordError::ShardManagerNotFound => write!(f, "Shard manager not found"),
         }
@@ -178,27 +175,26 @@ impl fmt::Display for CommandError {
             CommandError::MissingArguments => write!(f, "Missing arguments"),
             CommandError::InvalidArguments(arg) => write!(f, "Invalid arguments: {}", arg),
             CommandError::UnknownCommand(cmd) => write!(f, "Unknown command: {}", cmd),
-            CommandError::NotInThread() => write!(f, "This command can only be used in a thread"),
-            CommandError::UserHasAlreadyAThreadWithLink(user, channel_id) => write!(
-                f,
-                "The user {} already has an open thread: {}",
-                user, channel_id
-            ),
-            CommandError::ClosureAlreadyScheduled(_) => {
-                write!(f, "Thread closure is already scheduled")
+            CommandError::UnderMaintenance => write!(f, "The bot is under maintenance"),
+            CommandError::UserAlreadyHasATicket { username, channel } => {
+                write!(f, "{} already has an open ticket: {}", username, channel)
             }
-            CommandError::NoSchedulableClosureToCancel => {
-                write!(f, "No schedulable closure to cancel")
+            CommandError::ClosureAlreadyScheduled { closes_in } => {
+                let seconds = closes_in.as_secs();
+                write!(f, "A closure is already scheduled in {} seconds", seconds)
             }
+            CommandError::NoScheduledClosure => write!(f, "No scheduled closure to cancel"),
             CommandError::SendDmFailed => write!(f, "Failed to send DM to user"),
-            CommandError::DiscordDeleteFailed => write!(f, "Failed to delete message on Discord"),
             CommandError::AlertDoesNotExist => write!(f, "Alert does not exist"),
+            CommandError::AlertAlreadySet => write!(f, "Alert already set"),
             CommandError::InvalidReminderFormat => write!(f, "Invalid reminder format"),
             CommandError::TicketAlreadyTaken => write!(f, "Ticket already taken"),
             CommandError::Usage { key } => write!(f, "Usage: {}", key),
-            CommandError::TicketCategoryNotFound => write!(f, "Ticket category not found"),
-            CommandError::TicketCategoryAlreadyExists => {
-                write!(f, "A ticket category with this name already exists")
+            CommandError::TicketCategoryNotFound(name) => {
+                write!(f, "Ticket category not found: {}", name)
+            }
+            CommandError::TicketCategoryAlreadyExists(name) => {
+                write!(f, "Ticket category already exists: {}", name)
             }
             CommandError::TooManyEnabledTicketCategories { max } => {
                 write!(f, "Too many ticket categories enabled (max {})", max)
@@ -210,16 +206,13 @@ impl fmt::Display for CommandError {
                     "The @everyone role can't be added to or removed from a ticket"
                 )
             }
-            CommandError::StaffRoleHasNoMembers { role, .. } => {
+            CommandError::StaffRoleHasNoMembers(role) => {
                 write!(f, "Role {} has no members", role)
             }
-            CommandError::StaffRoleTooLarge {
-                role, count, max, ..
-            } => {
+            CommandError::StaffRoleTooLarge { role, count, max } => {
                 write!(f, "Role {} has {} members, more than {}", role, count, max)
             }
             CommandError::TicketAlreadyReleased => write!(f, "Ticket already released"),
-            CommandError::AlertSetFailed => write!(f, "Alert set failed"),
             CommandError::SnippetNotFound(name) => write!(f, "Snippet not found: {}", name),
             CommandError::InvalidSnippetKeyFormat => write!(f, "Invalid snippet key format"),
             CommandError::SnippetContentTooLong => write!(f, "Snippet content is too long"),
@@ -243,6 +236,9 @@ impl fmt::Display for CommandError {
             CommandError::ReminderRoleNotFound(role) => {
                 write!(f, "Role {} not found", role)
             }
+            CommandError::ReminderNotFound(reminder_id) => {
+                write!(f, "Reminder {} not found", reminder_id)
+            }
             CommandError::ReminderAlreadyCompleted(reminder_id) => {
                 write!(f, "Reminder {} has already been completed", reminder_id)
             }
@@ -253,14 +249,22 @@ impl fmt::Display for CommandError {
 impl fmt::Display for ThreadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ThreadError::ThreadNotFound => write!(f, "Thread not found"),
             ThreadError::UserNotInTheServer(_) => write!(f, "User has left the server"),
-            ThreadError::UserStillInServer => write!(
-                f,
-                "User still in the server. Use the 'close' command to close this ticket."
-            ),
+            ThreadError::UserStillInServer => write!(f, "User still in the server"),
             ThreadError::NotAThreadChannel => write!(f, "This channel is not a ticket channel"),
-            ThreadError::CategoryNotFound => write!(f, "Category not found"),
+            ThreadError::NotInTheInboxCategory => {
+                write!(f, "This channel is not in the inbox category")
+            }
+            ThreadError::NotALeftoverChannel => {
+                write!(
+                    f,
+                    "This channel is neither a ticket nor in the inbox category"
+                )
+            }
+            ThreadError::ActionInProgress => write!(f, "An action is already in progress"),
+            ThreadError::DiscordCategoryNotFound(name) => {
+                write!(f, "Discord category not found: {}", name)
+            }
         }
     }
 }
@@ -269,6 +273,10 @@ impl fmt::Display for MessageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             MessageError::MessageNotFound(msg) => write!(f, "Message not found: {}", msg),
+            MessageError::NoStaffReplyNumbered(number) => {
+                write!(f, "No staff reply numbered {}", number)
+            }
+            MessageError::NotAStaffReply => write!(f, "Not a staff reply"),
             MessageError::MessageEmpty => write!(f, "Message is empty"),
             MessageError::EditFailed(msg) => write!(f, "Failed to edit message: {}", msg),
             MessageError::DmAccessFailed(msg) => write!(f, "Dm access failed: {}", msg),
@@ -285,47 +293,29 @@ impl fmt::Display for ConfigError {
     }
 }
 
-impl fmt::Display for ValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ValidationError::InvalidInput(input) => write!(f, "Invalid input: {}", input),
-        }
-    }
-}
-
 impl fmt::Display for PermissionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PermissionError::InsufficientPermissions => write!(f, "Insufficient permissions"),
+            PermissionError::NotStaff => write!(f, "Only staff can run commands"),
+            PermissionError::NotTheAuthorOfTheReply => {
+                write!(f, "Only the author of a staff reply can edit it")
+            }
         }
     }
 }
 
 impl From<SqlxError> for ModmailError {
     fn from(err: SqlxError) -> Self {
-        match err {
-            SqlxError::RowNotFound => {
-                ModmailError::Database(DatabaseError::NotFound("Row".to_string()))
-            }
-            SqlxError::Database(db_err) => {
-                ModmailError::Database(DatabaseError::QueryFailed(db_err.to_string()))
-            }
-            _ => ModmailError::Database(DatabaseError::QueryFailed(err.to_string())),
-        }
+        ModmailError::Database(match err {
+            SqlxError::RowNotFound => DatabaseError::NotFound("Row".to_string()),
+            _ => DatabaseError::QueryFailed(with_its_causes(&err)),
+        })
     }
 }
 
 impl From<SerenityError> for ModmailError {
     fn from(err: SerenityError) -> Self {
-        match err {
-            SerenityError::Http(http_err) => {
-                ModmailError::Discord(DiscordError::ApiError(http_err.to_string()))
-            }
-            SerenityError::Model(model_err) => {
-                ModmailError::Discord(DiscordError::ApiError(model_err.to_string()))
-            }
-            _ => ModmailError::Discord(DiscordError::ApiError(err.to_string())),
-        }
+        ModmailError::Discord(DiscordError::ApiError(with_its_causes(&err)))
     }
 }
 
@@ -344,70 +334,6 @@ impl From<io::Error> for ModmailError {
     }
 }
 
-#[macro_export]
-macro_rules! database_error {
-    ($variant:ident) => {
-        ModmailError::Database(DatabaseError::$variant)
-    };
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Database(DatabaseError::$variant($msg.to_string()))
-    };
-}
-
-#[macro_export]
-macro_rules! discord_error {
-    ($variant:ident) => {
-        ModmailError::Discord(DiscordError::$variant)
-    };
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Discord(DiscordError::$variant($msg.to_string()))
-    };
-}
-
-#[macro_export]
-macro_rules! command_error {
-    ($variant:ident) => {
-        ModmailError::Command(CommandError::$variant)
-    };
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Command(CommandError::$variant($msg.to_string()))
-    };
-}
-
-#[macro_export]
-macro_rules! thread_error {
-    ($variant:ident) => {
-        ModmailError::Thread(ThreadError::$variant)
-    };
-}
-
-#[macro_export]
-macro_rules! message_error {
-    ($variant:ident) => {
-        ModmailError::Message(MessageError::$variant)
-    };
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Message(MessageError::$variant($msg.to_string()))
-    };
-}
-
-#[macro_export]
-macro_rules! validation_error {
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Validation(ValidationError::$variant($msg.to_string()))
-    };
-}
-
-#[macro_export]
-macro_rules! permission_error {
-    ($variant:ident) => {
-        ModmailError::Permission(PermissionError::$variant)
-    };
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Permission(PermissionError::$variant($msg.to_string()))
-    };
-}
-
 pub type ModmailResult<T> = Result<T, ModmailError>;
 
 impl error::Error for ModmailError {}
@@ -417,5 +343,4 @@ impl error::Error for CommandError {}
 impl error::Error for ThreadError {}
 impl error::Error for MessageError {}
 impl error::Error for ConfigError {}
-impl error::Error for ValidationError {}
 impl error::Error for PermissionError {}

@@ -6,17 +6,15 @@ use serenity::all::{ChannelId, GuildChannel, UserId};
 use sqlx::{Error, Row, SqlitePool};
 use uuid::Uuid;
 
-pub async fn get_thread_channel_by_user_id(user_id: UserId, pool: &SqlitePool) -> Option<String> {
+pub async fn get_thread_channel_by_user_id(
+    user_id: UserId,
+    pool: &SqlitePool,
+) -> ModmailResult<Option<String>> {
     sqlx::query_scalar("SELECT channel_id FROM threads WHERE user_id = ? AND status = 1")
         .bind(user_id.get() as i64)
         .fetch_optional(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Database error getting thread channel: {:?}", e);
-            e
-        })
-        .ok()
-        .flatten()
+        .map_err(failed_to("find the ticket of a user"))
 }
 
 pub async fn get_thread_by_user_id(user_id: UserId, pool: &SqlitePool) -> Option<Thread> {
@@ -50,7 +48,10 @@ pub async fn get_thread_id_by_user_id(user_id: UserId, pool: &SqlitePool) -> Opt
         .flatten()
 }
 
-pub async fn get_thread_by_channel_id(channel_id: &str, pool: &SqlitePool) -> Option<Thread> {
+pub async fn get_thread_by_channel_id(
+    channel_id: &str,
+    pool: &SqlitePool,
+) -> ModmailResult<Option<Thread>> {
     sqlx::query_as!(
         Thread,
         "SELECT id, user_id, user_name, channel_id FROM threads WHERE channel_id = ? AND status = 1",
@@ -58,12 +59,7 @@ pub async fn get_thread_by_channel_id(channel_id: &str, pool: &SqlitePool) -> Op
     )
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Database error getting thread by channel ID: {:?}", e);
-        e
-    })
-    .ok()
-    .flatten()
+    .map_err(failed_to("find the ticket of a channel"))
 }
 
 pub async fn get_thread_by_id(thread_id: &str, pool: &SqlitePool) -> Option<Thread> {
@@ -262,16 +258,12 @@ pub async fn close_thread(
     Ok(res.rows_affected() > 0)
 }
 
-pub async fn thread_exists_by_user(user_id: UserId, pool: &SqlitePool) -> bool {
-    get_thread_channel_by_user_id(user_id, pool).await.is_some()
-}
-
-pub async fn is_a_ticket_channel(channel_id: ChannelId, pool: &SqlitePool) -> bool {
+pub async fn is_a_ticket_channel(channel_id: ChannelId, pool: &SqlitePool) -> ModmailResult<bool> {
     sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM threads WHERE channel_id = ?)")
         .bind(channel_id.to_string())
         .fetch_one(pool)
         .await
-        .unwrap_or(false)
+        .map_err(failed_to("check whether a channel is a ticket"))
 }
 
 pub async fn is_an_opened_ticket_channel(channel_id: ChannelId, pool: &SqlitePool) -> bool {
@@ -377,9 +369,7 @@ pub async fn set_alert_for_staff(
     .await?;
 
     if existing.is_some() {
-        return Err(ModmailError::Database(DatabaseError::InsertFailed(
-            "".to_string(),
-        )));
+        return Err(ModmailError::Command(CommandError::AlertAlreadySet));
     }
 
     sqlx::query!(
@@ -506,8 +496,11 @@ pub async fn get_all_thread_status(pool: &SqlitePool) -> Vec<TicketState> {
     }
 }
 
-pub async fn get_thread_status(thread_id: &str, pool: &SqlitePool) -> Option<TicketState> {
-    match sqlx::query(
+pub async fn get_thread_status(
+    thread_id: &str,
+    pool: &SqlitePool,
+) -> ModmailResult<Option<TicketState>> {
+    let row = sqlx::query(
         r#"
         SELECT
             channel_id,
@@ -523,29 +516,16 @@ pub async fn get_thread_status(thread_id: &str, pool: &SqlitePool) -> Option<Tic
     .bind(thread_id)
     .fetch_optional(pool)
     .await
-    {
-        Ok(Some(row)) => {
-            use sqlx::Row;
-            Some(TicketState {
-                channel_id: row.get("channel_id"),
-                owner_id: row.get("owner_id"),
-                taken_by: row.get("taken_by"),
-                last_message_by: TicketAuthor::from_str(
-                    row.get::<String, _>("last_message_by").as_str(),
-                ),
-                last_message_at: row.get("last_message_at"),
-                label: row.get("label"),
-            })
-        }
-        Ok(None) => None,
-        Err(e) => {
-            eprintln!(
-                "⚠️ Database error getting thread status for id {}: {:?}",
-                thread_id, e
-            );
-            None
-        }
-    }
+    .map_err(failed_to("read the status of a ticket"))?;
+
+    Ok(row.map(|row| TicketState {
+        channel_id: row.get("channel_id"),
+        owner_id: row.get("owner_id"),
+        taken_by: row.get("taken_by"),
+        last_message_by: TicketAuthor::from_str(row.get::<String, _>("last_message_by").as_str()),
+        last_message_at: row.get("last_message_at"),
+        label: row.get("label"),
+    }))
 }
 
 pub async fn update_thread_status_db(

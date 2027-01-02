@@ -51,7 +51,7 @@ crates/rustmail/src/
 │   └── router.rs        # Route composition
 ├── commands/            # Discord commands
 ├── db/                  # Database operations
-├── errors/              # Error types and translated messages
+├── errors/              # Error types, and what each one says on Discord
 ├── features/            # Optional interactive messages (polls)
 ├── handlers/            # Discord event handlers
 ├── i18n/                # Internationalization
@@ -181,7 +181,13 @@ The dispatchers (`handlers/guild_interaction_handler.rs`, `handlers/guild_messag
 
 Every command is registered in `register_all` (`commands/mod.rs`). What a command needs from the running bot (shutdown receiver, logs pagination store, maintenance flag) comes from `CommandServices` and is stored on the command struct. `CommandRegistry` panics at startup if two commands share a name or alias.
 
-Errors returned by a command are shown as an error embed in the invoker's language; `{prefix}` in an error message is replaced by the configured command prefix.
+Errors returned by a command, a button or a form become a Notice in `errors/notice.rs`. Its `match` covers every error, so a new one does not compile until it says what Discord shows:
+
+- A **usage error**, about how the command was typed, still shows its text from the old dictionary.
+- A **refusal** gives a reason and what to do next.
+- An **unexpected error** only shows a short reference code. The same code is printed in the terminal next to the cause, which never reaches Discord. Keep the cause in the error, with `.map_err(failed_to("rename a ticket"))` for example.
+
+Only the person who caused the error sees it: it is private on slash commands, buttons and forms, and a reply to the command on text.
 
 ---
 

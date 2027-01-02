@@ -27,10 +27,6 @@ mod features;
 mod handlers;
 mod i18n;
 mod modules;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the first Notices are sent in #651")
-)]
 mod notices;
 mod panel_commands;
 mod prelude;

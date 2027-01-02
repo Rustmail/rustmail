@@ -42,8 +42,8 @@ fn row_to_banned_user(row: sqlx::sqlite::SqliteRow) -> BannedUser {
 }
 
 pub async fn upsert_tracked_member(member: &TrackedMember, pool: &SqlitePool) -> ModmailResult<()> {
-    let roles_json = serde_json::to_string(&member.roles)
-        .map_err(|_| validation_failed("Failed to serialize member roles"))?;
+    let roles_json =
+        serde_json::to_string(&member.roles).map_err(failed_to("serialize member roles"))?;
 
     sqlx::query(
         r#"
@@ -73,10 +73,7 @@ pub async fn upsert_tracked_member(member: &TrackedMember, pool: &SqlitePool) ->
     .bind(member.last_seen_at)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to upsert tracked member: {e:?}");
-        validation_failed("Failed to upsert tracked member")
-    })?;
+    .map_err(failed_to("upsert tracked member"))?;
 
     Ok(())
 }
@@ -91,19 +88,16 @@ pub async fn bulk_upsert_tracked_members(
 
     let roles_jsons: Vec<String> = members
         .iter()
-        .map(|m| {
-            serde_json::to_string(&m.roles)
-                .map_err(|_| validation_failed("Failed to serialize member roles"))
-        })
+        .map(|m| serde_json::to_string(&m.roles).map_err(failed_to("serialize member roles")))
         .collect::<ModmailResult<Vec<_>>>()?;
 
     let pairs: Vec<(&TrackedMember, &String)> = members.iter().zip(roles_jsons.iter()).collect();
     const CHUNK_SIZE: usize = 99;
 
-    let mut tx = pool.begin().await.map_err(|e| {
-        eprintln!("Failed to begin tracked members transaction: {e:?}");
-        validation_failed("Failed to begin tracked members transaction")
-    })?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(failed_to("begin tracked members transaction"))?;
 
     for chunk in pairs.chunks(CHUNK_SIZE) {
         let mut builder = sqlx::QueryBuilder::new(
@@ -136,16 +130,16 @@ pub async fn bulk_upsert_tracked_members(
              last_seen_at = excluded.last_seen_at",
         );
 
-        builder.build().execute(&mut *tx).await.map_err(|e| {
-            eprintln!("Failed to bulk upsert tracked members chunk: {e:?}");
-            validation_failed("Failed to bulk upsert tracked members chunk")
-        })?;
+        builder
+            .build()
+            .execute(&mut *tx)
+            .await
+            .map_err(failed_to("bulk upsert tracked members chunk"))?;
     }
 
-    tx.commit().await.map_err(|e| {
-        eprintln!("Failed to commit tracked members transaction: {e:?}");
-        validation_failed("Failed to commit tracked members transaction")
-    })?;
+    tx.commit()
+        .await
+        .map_err(failed_to("commit tracked members transaction"))?;
 
     Ok(())
 }
@@ -167,10 +161,7 @@ pub async fn get_tracked_member(
     .bind(user_id)
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch tracked member: {e:?}");
-        validation_failed("Failed to fetch tracked member")
-    })?;
+    .map_err(failed_to("fetch tracked member"))?;
 
     Ok(row.map(row_to_tracked_member))
 }
@@ -185,16 +176,13 @@ pub async fn delete_tracked_member(
         .bind(user_id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to delete tracked member: {e:?}");
-            validation_failed("Failed to delete tracked member")
-        })?;
+        .map_err(failed_to("delete tracked member"))?;
     Ok(())
 }
 
 pub async fn save_banned_user(user: &BannedUser, pool: &SqlitePool) -> ModmailResult<()> {
-    let roles_json = serde_json::to_string(&user.roles)
-        .map_err(|_| validation_failed("Failed to serialize banned user roles"))?;
+    let roles_json =
+        serde_json::to_string(&user.roles).map_err(failed_to("serialize banned user roles"))?;
 
     sqlx::query(
         r#"
@@ -229,10 +217,7 @@ pub async fn save_banned_user(user: &BannedUser, pool: &SqlitePool) -> ModmailRe
     .bind(user.roles_unknown as i64)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to save banned user: {e:?}");
-        validation_failed("Failed to save banned user")
-    })?;
+    .map_err(failed_to("save banned user"))?;
 
     Ok(())
 }
@@ -247,10 +232,7 @@ pub async fn delete_banned_user(
         .bind(user_id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to delete banned user: {e:?}");
-            validation_failed("Failed to delete banned user")
-        })?;
+        .map_err(failed_to("delete banned user"))?;
     Ok(())
 }
 
@@ -271,10 +253,7 @@ pub async fn get_banned_user_by_id(
     .bind(user_id)
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch banned user: {e:?}");
-        validation_failed("Failed to fetch banned user")
-    })?;
+    .map_err(failed_to("fetch banned user"))?;
 
     Ok(row.map(row_to_banned_user))
 }
@@ -303,10 +282,7 @@ pub async fn find_banned_users_by_username(
     .bind(username)
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to search banned users: {e:?}");
-        validation_failed("Failed to search banned users")
-    })?;
+    .map_err(failed_to("search banned users"))?;
 
     Ok(rows.into_iter().map(row_to_banned_user).collect())
 }
@@ -327,10 +303,7 @@ pub async fn get_all_banned_users(
     .bind(guild_id)
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch all banned users: {e:?}");
-        validation_failed("Failed to fetch all banned users")
-    })?;
+    .map_err(failed_to("fetch all banned users"))?;
 
     Ok(rows.into_iter().map(row_to_banned_user).collect())
 }

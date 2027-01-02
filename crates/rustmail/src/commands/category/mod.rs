@@ -160,7 +160,7 @@ impl Command for CategoryCommand {
                 ensure_can_enable_one_more(pool).await?;
                 if get_category_by_name(&name, pool).await?.is_some() {
                     return Err(ModmailError::Command(
-                        CommandError::TicketCategoryAlreadyExists,
+                        CommandError::TicketCategoryAlreadyExists(name),
                     ));
                 }
                 let created = create_category(
@@ -180,7 +180,7 @@ impl Command for CategoryCommand {
                     && existing.id != category.id
                 {
                     return Err(ModmailError::Command(
-                        CommandError::TicketCategoryAlreadyExists,
+                        CommandError::TicketCategoryAlreadyExists(new_name),
                     ));
                 }
                 update_category(
@@ -367,9 +367,9 @@ async fn change_roles(
 }
 
 async fn find_category(name: &str, pool: &SqlitePool) -> ModmailResult<TicketCategory> {
-    get_category_by_name(name, pool)
-        .await?
-        .ok_or(ModmailError::Command(CommandError::TicketCategoryNotFound))
+    get_category_by_name(name, pool).await?.ok_or_else(|| {
+        ModmailError::Command(CommandError::TicketCategoryNotFound(name.to_string()))
+    })
 }
 
 async fn ensure_can_enable_one_more(pool: &SqlitePool) -> ModmailResult<()> {

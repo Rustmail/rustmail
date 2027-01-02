@@ -68,9 +68,7 @@ impl Command for AlertCommand {
 
         let key = match action {
             AlertAction::Set => {
-                set_alert_for_staff(staff, ticket.user_id, pool)
-                    .await
-                    .map_err(|_| ModmailError::Command(CommandError::AlertSetFailed))?;
+                set_alert_for_staff(staff, ticket.user_id, pool).await?;
                 "alert.confirmation"
             }
             AlertAction::Cancel => {

@@ -2,10 +2,17 @@ use crate::prelude::i18n::*;
 use serenity::all::ButtonStyle;
 
 mod look;
+mod send;
 
 #[cfg(test)]
 mod tests;
 
+pub use send::*;
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the remaining ones are sent from #652 on")
+)]
 #[derive(Debug, Clone)]
 pub enum Notice {
     Confirmation {
@@ -28,6 +35,9 @@ pub enum Notice {
         expected: Text,
         usage: String,
         example: String,
+    },
+    UsageHint {
+        hint: String,
     },
     Refusal {
         headline: Text,

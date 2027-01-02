@@ -11,7 +11,6 @@ use serenity::all::{
     ReactionType, RoleId, UserId,
 };
 use serenity::builder::{CreateActionRow, CreateButton};
-use serenity::http::HttpError;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -69,15 +68,14 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
         None => return false,
     };
 
-    let settings = match get_category_settings(pool).await {
-        Ok(s) => s,
-        Err(_) => return false,
+    let Some(settings) = ok_or_logged(get_category_settings(pool).await) else {
+        return false;
     };
     if !settings.enabled {
         return false;
     }
 
-    if let Ok(Some(_)) = get_pending_selection(msg.author.id.get() as i64, pool).await {
+    if found_or_logged(get_pending_selection(msg.author.id.get() as i64, pool).await).is_some() {
         match append_queued_message(msg.author.id.get() as i64, &msg.id.to_string(), pool).await {
             Ok(_) => return true,
             Err(err) => {
@@ -92,9 +90,8 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
         }
     }
 
-    let categories = match list_enabled_categories(pool).await {
-        Ok(c) => c,
-        Err(_) => return false,
+    let Some(categories) = ok_or_logged(list_enabled_categories(pool).await) else {
+        return false;
     };
     if categories.is_empty() {
         return false;
@@ -177,7 +174,7 @@ pub fn schedule_category_timeout(ctx: &Context, config: &Config, user_id: i64, e
             Some(p) => p,
             None => return,
         };
-        if let Ok(Some(pending)) = get_pending_selection(user_id, pool).await {
+        if let Some(pending) = found_or_logged(get_pending_selection(user_id, pool).await) {
             if pending.expires_at <= Utc::now().timestamp() {
                 if let Err(e) =
                     finalize_with_category(&ctx_clone, &config_clone, user_id, None).await
@@ -288,22 +285,15 @@ async fn deliver_waiting_message(
     message_id: MessageId,
     ticket: ChannelId,
 ) -> ModmailResult<()> {
+    const UNKNOWN_MESSAGE: isize = 10008;
+
     let message = match dm_channel.message(&ctx.http, message_id).await {
         Ok(message) => message,
-        Err(e) if is_unknown_message(&e) => return Ok(()),
+        Err(e) if discord_error_code(&e) == Some(UNKNOWN_MESSAGE) => return Ok(()),
         Err(e) => return Err(e.into()),
     };
     send_to_thread(ctx, ticket, &message, config, false).await?;
     Ok(())
-}
-
-fn is_unknown_message(error: &serenity::Error) -> bool {
-    const UNKNOWN_MESSAGE: isize = 10008;
-    matches!(
-        error,
-        serenity::Error::Http(HttpError::UnsuccessfulRequest(response))
-            if response.error.code == UNKNOWN_MESSAGE
-    )
 }
 
 pub async fn handle_category_component_interaction(
