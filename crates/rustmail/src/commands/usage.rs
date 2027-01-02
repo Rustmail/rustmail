@@ -114,17 +114,22 @@ impl Argument {
 }
 
 impl Place {
-    fn usage(&self, surface: &Surface) -> String {
+    fn argument(&self) -> &'static Argument {
         match self {
-            Required(argument) => format!("<{}>", argument.label(surface)),
-            Optional(argument) | OptionalInExample(argument) => {
-                format!("[{}]", argument.label(surface))
-            }
+            Required(argument) | Optional(argument) | OptionalInExample(argument) => argument,
+        }
+    }
+
+    fn usage(&self, surface: &Surface) -> String {
+        let label = self.argument().label(surface);
+        match self {
+            Required(_) => format!("<{label}>"),
+            Optional(_) | OptionalInExample(_) => format!("[{label}]"),
         }
     }
 
     fn explanation(&self, surface: &Surface, language: Language) -> String {
-        let (Required(argument) | Optional(argument) | OptionalInExample(argument)) = *self;
+        let argument = self.argument();
         let expected = match (self, argument.on_text) {
             (Optional(_), OnText::Value | OnText::ValueAfterBar) => Text::SuchAs {
                 expected: Box::new(argument.expected.clone()),
@@ -136,14 +141,16 @@ impl Place {
             (Surface::Text { .. }, OnText::Switch(word)) => word,
             _ => argument.name,
         };
-        format!("`{label}`: {}", expected.in_language(language))
+        let explained = Text::Explained {
+            written: label.to_string(),
+            meaning: Box::new(expected),
+        };
+        explained.in_language(language)
     }
 
     fn example(&self, surface: &Surface, language: Language) -> Option<String> {
         match self {
-            Required(argument) | OptionalInExample(argument) => {
-                Some(argument.example(surface, language))
-            }
+            Required(_) | OptionalInExample(_) => Some(self.argument().example(surface, language)),
             Optional(_) => None,
         }
     }
@@ -194,11 +201,8 @@ impl Usage {
 
     #[cfg(test)]
     pub fn example_with_every_argument_on(&self, surface: &Surface, language: Language) -> String {
-        let arguments = self.arguments.iter().map(|place| match place {
-            Required(argument) | Optional(argument) | OptionalInExample(argument) => {
-                argument.example(surface, language)
-            }
-        });
+        let arguments = self.arguments.iter();
+        let arguments = arguments.map(|place| place.argument().example(surface, language));
         self.followed_by(arguments, surface)
     }
 

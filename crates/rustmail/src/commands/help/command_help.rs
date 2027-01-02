@@ -2,13 +2,13 @@ use crate::prelude::commands::*;
 use crate::prelude::config::*;
 use crate::prelude::i18n::*;
 
-pub struct Explanation<'a> {
+pub struct CommandHelp<'a> {
     command: &'a dyn DynCommand,
     surface: Surface,
     language: Language,
 }
 
-impl<'a> Explanation<'a> {
+impl<'a> CommandHelp<'a> {
     pub fn new(command: &'a dyn DynCommand, asked_on: Surface, config: &Config) -> Self {
         Self {
             command,
@@ -58,8 +58,11 @@ impl<'a> Explanation<'a> {
 
     fn form(&self, form: &DescribedUsage) -> String {
         let usage = form.usage.on(&self.surface);
-        let purpose = form.purpose.in_language(self.language);
-        format!("- `{usage}`: {purpose}")
+        let explained = Text::Explained {
+            written: usage,
+            meaning: Box::new(form.purpose.clone()),
+        };
+        format!("- {}", explained.in_language(self.language))
     }
 
     fn example(&self, form: &DescribedUsage) -> Option<String> {

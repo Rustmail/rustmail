@@ -84,6 +84,20 @@ async fn help_gives_an_example_for_the_arguments_left_out_of_the_main_one() {
 }
 
 #[tokio::test]
+async fn help_follows_the_configured_language() {
+    let mut bot = Bot::start().await;
+    bot.config.language.default_language = "fr".to_string();
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+
+    let one_form = slash_help(&bot, channel, about("reply")).await;
+    let several_forms = text_help(&bot, channel, "!help snippet").await;
+
+    assert!(one_form.contains("`attachment` : un fichier à envoyer, par exemple `reçu.png`"));
+    assert!(several_forms.contains("- `!snippet list` : Liste tous les snippets."));
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
 async fn help_shows_a_command_missing_from_this_surface_as_written_on_the_other() {
     let bot = Bot::start().await;
     let channel = bot.discord.add_ticket_channel(Some(bot.inbox));

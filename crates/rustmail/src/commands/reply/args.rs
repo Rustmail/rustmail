@@ -5,7 +5,7 @@ use serenity::all::Attachment;
 
 static MESSAGE: Argument = Argument::in_words("message", Text::ReplyContent, Text::ExampleReply);
 static SNIPPET: Argument = Argument::in_words("snippet", Text::SnippetKey, Text::ExampleKeyword);
-static ATTACHMENT: Argument = Argument::new("attachment", Text::ReplyFile, "receipt.png");
+static ATTACHMENT: Argument = Argument::in_words("attachment", Text::ReplyFile, Text::ExampleFile);
 static ANONYMOUS: Argument = Argument::switch("anonymous", "anonymous", Text::HideYourName);
 static TYPED_REPLY: Argument =
     Argument::in_words("message", Text::TypedReplyContent, Text::ExampleReply);

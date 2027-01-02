@@ -139,6 +139,7 @@ pub enum Text {
         min: i64,
     },
     ExampleReply,
+    ExampleFile,
     ExampleReminder,
     ExampleKeyword,
     ExampleCategory,
@@ -344,6 +345,10 @@ pub enum Text {
     },
     AlsoWritten {
         command: String,
+    },
+    Explained {
+        written: String,
+        meaning: Box<Text>,
     },
     SuchAs {
         expected: Box<Text>,

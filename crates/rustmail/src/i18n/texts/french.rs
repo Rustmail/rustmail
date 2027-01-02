@@ -119,6 +119,7 @@ pub fn write(text: &Text) -> String {
         }
         Text::SecondsAtLeast { min } => format!("un nombre de secondes, {min} ou plus"),
         Text::ExampleReply => "Votre remboursement est en route.".to_string(),
+        Text::ExampleFile => "reçu.png".to_string(),
         Text::ExampleReminder => "Rappeler le client".to_string(),
         Text::ExampleKeyword => "remboursement".to_string(),
         Text::ExampleCategory => "Facturation".to_string(),
@@ -446,6 +447,7 @@ pub fn write(text: &Text) -> String {
             format!("Pour en savoir plus sur l'une d'elles : {}.", code(command))
         }
         Text::AlsoWritten { command } => format!("Plus court : {}", code(command)),
+        Text::Explained { written, meaning } => format!("{} : {}", code(written), write(meaning)),
         Text::SuchAs { expected, example } => {
             format!("{}, par exemple {}", write(expected), code(example))
         }

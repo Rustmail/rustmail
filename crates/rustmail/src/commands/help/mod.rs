@@ -1,11 +1,11 @@
 pub mod args;
-pub mod explanation;
+pub mod command_help;
 
 #[cfg(test)]
 mod tests;
 
 pub use args::*;
-pub use explanation::*;
+pub use command_help::*;
 
 use crate::prelude::commands::*;
 use crate::prelude::config::*;
@@ -68,7 +68,7 @@ impl Command for HelpCommand {
         let surface = invocation.surface(config);
         let content = match args.command {
             Some(name) => self
-                .explanation_of(&name, surface, config)
+                .help_about(&name, surface, config)
                 .ok_or(ModmailError::Command(CommandError::UnknownCommand(name)))?,
             None => self.command_list(&surface, config.language.get_default_language()),
         };
@@ -98,11 +98,11 @@ impl HelpCommand {
         .join("\n\n")
     }
 
-    fn explanation_of(&self, name: &str, asked_on: Surface, config: &Config) -> Option<String> {
+    fn help_about(&self, name: &str, asked_on: Surface, config: &Config) -> Option<String> {
         if name == Command::name(self) {
-            return Some(Explanation::new(self, asked_on, config).written());
+            return Some(CommandHelp::new(self, asked_on, config).written());
         }
         let command = self.catalog.find(name)?;
-        Some(Explanation::new(command.as_ref(), asked_on, config).written())
+        Some(CommandHelp::new(command.as_ref(), asked_on, config).written())
     }
 }
