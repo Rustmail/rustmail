@@ -98,7 +98,7 @@ fn edited_snippet(key: &str, content: &str) -> ModmailResult<SnippetArgs> {
 
 fn short_enough(content: &str, usage: &'static Usage) -> ModmailResult<String> {
     let content = usage.given(content, &CONTENT)?;
-    if content.len() > MAX_SNIPPET_LENGTH {
+    if content.chars().count() > MAX_SNIPPET_LENGTH {
         return Err(usage.wrong(&CONTENT, Text::SnippetContentTooLong));
     }
     Ok(content)
@@ -155,6 +155,14 @@ mod tests {
         );
         let long = format!("create k {}", "x".repeat(MAX_SNIPPET_LENGTH + 1));
         assert_eq!(told(parse_snippet_text(&long)), "The content is too long.");
+    }
+
+    #[test]
+    fn the_length_of_a_snippet_is_counted_in_characters() {
+        let accented = "é".repeat(MAX_SNIPPET_LENGTH);
+
+        assert!(parse_snippet_text(&format!("edit k {accented}")).is_ok());
+        assert!(parse_snippet_text(&format!("edit k {accented}é")).is_err());
     }
 
     #[test]
