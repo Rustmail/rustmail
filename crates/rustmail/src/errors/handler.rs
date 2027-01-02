@@ -196,7 +196,6 @@ impl ErrorHandler {
             ModmailError::Thread(_) => "Thread".to_string(),
             ModmailError::Message(_) => "Message".to_string(),
             ModmailError::Config(_) => "Config".to_string(),
-            ModmailError::Validation(_) => "Validation".to_string(),
             ModmailError::Permission(_) => "Permission".to_string(),
             ModmailError::Generic(_) => "Generic".to_string(),
         }
@@ -210,7 +209,6 @@ impl ErrorHandler {
             ModmailError::Thread(_) => ErrorSeverity::Medium,
             ModmailError::Message(_) => ErrorSeverity::Low,
             ModmailError::Config(_) => ErrorSeverity::High,
-            ModmailError::Validation(_) => ErrorSeverity::Low,
             ModmailError::Permission(_) => ErrorSeverity::Medium,
             ModmailError::Generic(_) => ErrorSeverity::Medium,
         }

@@ -2,9 +2,12 @@ use crate::prelude::i18n::*;
 use serenity::all::ButtonStyle;
 
 mod look;
+mod send;
 
 #[cfg(test)]
 mod tests;
+
+pub use send::*;
 
 #[derive(Debug, Clone)]
 pub enum Notice {

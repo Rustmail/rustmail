@@ -342,13 +342,6 @@ impl DictionaryManager {
                 MessageError::MessageEmpty => ("message.empty".to_string(), None),
                 _ => ("message.not_found".to_string(), None),
             },
-            ModmailError::Validation(validation_err) => match validation_err {
-                ValidationError::InvalidInput(input) => {
-                    let mut params = HashMap::new();
-                    params.insert("input".to_string(), input.clone());
-                    ("validation.invalid_input".to_string(), Some(params))
-                }
-            },
             ModmailError::Permission(_) => {
                 ("permission.insufficient_permissions".to_string(), None)
             }

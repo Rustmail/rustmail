@@ -11,7 +11,7 @@ pub use types::*;
 
 pub mod common {
     use super::*;
-    use crate::{command_error, database_error, message_error, permission_error, validation_error};
+    use crate::{command_error, database_error, message_error, permission_error};
     use std::error::Error;
     use std::iter::successors;
 
@@ -29,10 +29,6 @@ pub mod common {
 
     pub fn database_connection_failed() -> ModmailError {
         database_error!(ConnectionFailed)
-    }
-
-    pub fn validation_failed(reason: &str) -> ModmailError {
-        validation_error!(InvalidInput, reason)
     }
 
     pub fn missing_ticket_status(thread_id: &str) -> ModmailError {

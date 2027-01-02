@@ -2,6 +2,7 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use serenity::all::{
     ActionRowComponent, Channel, ChannelId, ComponentInteraction, Context, CreateChannel, GuildId,
@@ -98,24 +99,8 @@ pub async fn create_or_get_thread_for_user(
 }
 
 pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) -> ModmailResult<()> {
-    let community_guild_id = GuildId::new(config.bot.get_community_guild_id());
-    if (community_guild_id.member(&ctx.http, msg.author.id).await).is_err() {
-        let error_msg = get_translated_message(
-            config,
-            "server.not_in_community",
-            None,
-            Some(msg.author.id),
-            Some(community_guild_id.get()),
-            None,
-        )
-        .await;
-
-        let error = validation_failed(&error_msg);
-        if let Some(error_handler) = &config.error_handler {
-            let _ = error_handler
-                .reply_to_msg_with_error(ctx, msg, &error)
-                .await;
-        }
+    if !is_community_member(ctx, config, msg.author.id).await? {
+        refuse_user_outside_community(ctx, config, msg).await;
         return Ok(());
     }
 
@@ -152,6 +137,14 @@ fn parse_thread_interaction(custom_id: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+async fn refuse_user_outside_community(ctx: &Context, config: &Config, msg: &Message) {
+    let refusal = Notice::Refusal {
+        headline: Text::MessageDidNotReachTheTeam,
+        details: vec![Text::OnlyMembersCanOpenATicket],
+    };
+    reply_to(&ctx.http, config, msg, &refusal).await;
 }
 
 pub async fn handle_thread_modal_interaction(

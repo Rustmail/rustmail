@@ -19,8 +19,6 @@ pub enum ModmailError {
 
     Config(ConfigError),
 
-    Validation(ValidationError),
-
     Permission(PermissionError),
 
     Generic(String),
@@ -121,11 +119,6 @@ pub enum ConfigError {
 }
 
 #[derive(Debug, Clone)]
-pub enum ValidationError {
-    InvalidInput(String),
-}
-
-#[derive(Debug, Clone)]
 pub enum PermissionError {
     InsufficientPermissions,
 }
@@ -139,7 +132,6 @@ impl fmt::Display for ModmailError {
             ModmailError::Thread(err) => write!(f, "Thread error: {}", err),
             ModmailError::Message(err) => write!(f, "Message error: {}", err),
             ModmailError::Config(err) => write!(f, "Config error: {}", err),
-            ModmailError::Validation(err) => write!(f, "Validation error: {}", err),
             ModmailError::Permission(err) => write!(f, "Permission error: {}", err),
             ModmailError::Generic(msg) => write!(f, "{}", msg),
         }
@@ -284,14 +276,6 @@ impl fmt::Display for ConfigError {
     }
 }
 
-impl fmt::Display for ValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ValidationError::InvalidInput(input) => write!(f, "Invalid input: {}", input),
-        }
-    }
-}
-
 impl fmt::Display for PermissionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -378,13 +362,6 @@ macro_rules! message_error {
 }
 
 #[macro_export]
-macro_rules! validation_error {
-    ($variant:ident, $msg:expr) => {
-        ModmailError::Validation(ValidationError::$variant($msg.to_string()))
-    };
-}
-
-#[macro_export]
 macro_rules! permission_error {
     ($variant:ident) => {
         ModmailError::Permission(PermissionError::$variant)
@@ -403,5 +380,4 @@ impl error::Error for CommandError {}
 impl error::Error for ThreadError {}
 impl error::Error for MessageError {}
 impl error::Error for ConfigError {}
-impl error::Error for ValidationError {}
 impl error::Error for PermissionError {}
