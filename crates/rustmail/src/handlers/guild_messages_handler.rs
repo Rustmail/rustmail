@@ -374,18 +374,8 @@ impl EventHandler for GuildMessagesHandler {
 mod tests {
     use crate::test_support::*;
     use axum::Router;
-    use serde_json::{Value, json};
+    use serde_json::json;
     use std::sync::atomic::Ordering;
-
-    const FILE_TOO_LARGE: &str = "**🚫 Your message was not sent: a file is over 8 MB.**\nSend a smaller file, or a link to it.";
-
-    fn large_file() -> Value {
-        file(
-            "video.mp4",
-            8 * 1024 * 1024 + 1,
-            "http://127.0.0.1:9/video.mp4",
-        )
-    }
 
     #[tokio::test]
     async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {

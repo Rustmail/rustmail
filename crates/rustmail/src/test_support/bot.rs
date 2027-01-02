@@ -10,6 +10,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 pub const WELCOME: &str = "Welcome";
+pub const FILE_TOO_LARGE: &str =
+    "**🚫 Your message was not sent: a file is over 8 MB.**\nSend a smaller file, or a link to it.";
 pub const NOT_DELIVERED: &str = "**❌ Your message did not reach the team.**\nSend it again in a few minutes. If it happens again, give this code to the team.";
 
 pub struct Bot {

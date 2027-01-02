@@ -309,6 +309,10 @@ impl FakeDiscord {
         self.guild.lock().unwrap().received_messages_are_unreadable = true;
     }
 
+    pub fn make_received_messages_readable(&self) {
+        self.guild.lock().unwrap().received_messages_are_unreadable = false;
+    }
+
     pub fn move_channel(&self, channel_id: ChannelId, category: ChannelId) {
         let mut guild = self.guild.lock().unwrap();
         let channel = guild.channels.get_mut(&channel_id.get()).expect("channel");
@@ -390,6 +394,14 @@ pub fn message(id: u64, channel_id: u64, author: Value, content: &str) -> Value 
         "pinned": false,
         "type": 0,
     })
+}
+
+pub fn large_file() -> Value {
+    file(
+        "video.mp4",
+        8 * 1024 * 1024 + 1,
+        "http://127.0.0.1:9/video.mp4",
+    )
 }
 
 pub fn file(name: &str, size: u32, url: &str) -> Value {
@@ -537,8 +549,11 @@ async fn get_messages(
     State(guild): State<SharedGuild>,
     Path(channel_id): Path<u64>,
     Query(wanted): Query<WantedMessages>,
-) -> Json<Value> {
+) -> (StatusCode, Json<Value>) {
     let guild = guild.lock().unwrap();
+    if guild.received_messages_are_unreadable {
+        return refused(StatusCode::SERVICE_UNAVAILABLE, 0);
+    }
     let received = guild
         .received_messages
         .iter()
@@ -556,13 +571,8 @@ async fn get_messages(
         .collect();
     messages.sort_by_key(|(id, _)| *id);
     messages.truncate(wanted.limit);
-    Json(
-        messages
-            .into_iter()
-            .rev()
-            .map(|(_, message)| message)
-            .collect(),
-    )
+    let newest_first = messages.into_iter().rev().map(|(_, message)| message);
+    (StatusCode::OK, Json(newest_first.collect()))
 }
 
 async fn answer_interaction(

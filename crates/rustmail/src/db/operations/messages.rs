@@ -155,10 +155,7 @@ fn extract_message_content(msg: &Message, config: &Config) -> String {
     content
 }
 
-pub async fn last_known_direct_message(
-    thread_id: &str,
-    pool: &SqlitePool,
-) -> ModmailResult<MessageId> {
+pub async fn recovery_start(ticket_id: &str, pool: &SqlitePool) -> ModmailResult<MessageId> {
     let known = sqlx::query!(
         r#"
         SELECT unixepoch(t.created_at) as "ticket_opened_at!: i64",
@@ -168,7 +165,7 @@ pub async fn last_known_direct_message(
         FROM threads t
         WHERE t.id = ?
         "#,
-        thread_id
+        ticket_id
     )
     .fetch_one(pool)
     .await
@@ -178,6 +175,28 @@ pub async fn last_known_direct_message(
         Some(id) => MessageId::new(id as u64),
         None => first_message_id_at(known.ticket_opened_at),
     })
+}
+
+pub async fn recorded_direct_messages(
+    ticket_id: &str,
+    pool: &SqlitePool,
+) -> ModmailResult<Vec<MessageId>> {
+    let recorded = sqlx::query_scalar!(
+        r#"
+        SELECT CAST(dm_message_id AS INTEGER) as "id!: i64"
+        FROM thread_messages
+        WHERE thread_id = ? AND dm_message_id IS NOT NULL
+        "#,
+        ticket_id
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(failed_to("list the direct messages of a ticket"))?;
+
+    Ok(recorded
+        .into_iter()
+        .map(|id| MessageId::new(id as u64))
+        .collect())
 }
 
 fn first_message_id_at(unix_seconds: i64) -> MessageId {

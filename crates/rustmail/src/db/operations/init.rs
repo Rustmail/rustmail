@@ -1,4 +1,5 @@
 use crate::config::resolve_db_path;
+use chrono::{DateTime, Utc};
 use sqlx::{
     SqlitePool,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
@@ -76,10 +77,13 @@ pub async fn get_last_recovery_timestamp(pool: &SqlitePool) -> Result<Option<Str
     get_system_metadata("last_recovery_timestamp", pool).await
 }
 
-pub async fn update_last_recovery_timestamp(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+pub async fn set_last_recovery_timestamp(
+    recovered_until: DateTime<Utc>,
+    pool: &SqlitePool,
+) -> Result<(), sqlx::Error> {
     set_system_metadata(
         "last_recovery_timestamp",
-        &chrono::Utc::now().to_rfc3339(),
+        &recovered_until.to_rfc3339(),
         pool,
     )
     .await
