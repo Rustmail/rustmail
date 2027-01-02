@@ -128,7 +128,26 @@ async fn schedule_closure(
     config: &Config,
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
-    if let Some(remaining) = remaining_scheduled_seconds(&thread.id, pool).await? {
+    let replaced = remaining_scheduled_seconds(&thread.id, pool).await?;
+    let snapshot = ChannelSnapshot::take(&invocation.ctx().http, invocation.channel_id())
+        .await
+        .unwrap_or_default();
+    let close_at = Utc::now().timestamp() + delay.as_secs() as i64;
+
+    upsert_scheduled_closure(
+        &thread.id,
+        close_at,
+        silent,
+        &invocation.user_id().to_string(),
+        &snapshot.category_id,
+        &snapshot.category_name,
+        &snapshot.required_permissions.to_string(),
+        pool,
+    )
+    .await?;
+    schedule_one(invocation.ctx(), config, thread.id.clone(), close_at);
+
+    if let Some(remaining) = replaced {
         let mut params = HashMap::new();
         params.insert("old_time".to_string(), format_duration(remaining as u64));
         let _ = invocation
@@ -147,27 +166,6 @@ async fn schedule_closure(
         .reply_translated(config, close_key, Some(&params))
         .await;
 
-    let snapshot = ChannelSnapshot::take(&invocation.ctx().http, invocation.channel_id())
-        .await
-        .unwrap_or_default();
-    let close_at = Utc::now().timestamp() + delay.as_secs() as i64;
-
-    if let Err(e) = upsert_scheduled_closure(
-        &thread.id,
-        close_at,
-        silent,
-        &invocation.user_id().to_string(),
-        &snapshot.category_id,
-        &snapshot.category_name,
-        &snapshot.required_permissions.to_string(),
-        pool,
-    )
-    .await
-    {
-        eprintln!("Failed to persist scheduled closure: {e:?}");
-    }
-
-    schedule_one(invocation.ctx(), config, thread.id.clone(), close_at);
     Ok(())
 }
 

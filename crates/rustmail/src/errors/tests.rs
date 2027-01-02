@@ -349,6 +349,27 @@ async fn a_user_outside_the_server_is_told_why_their_message_did_not_reach_the_t
 }
 
 #[tokio::test]
+async fn a_scheduled_closure_that_could_not_be_saved_is_not_announced() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+    sqlx::query(
+        "CREATE TRIGGER full_disk BEFORE INSERT ON scheduled_closures
+         BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    )
+    .execute(&bot.db.pool)
+    .await
+    .expect("make the database refuse closures");
+
+    bot.receive_text_command(ticket, "!close 2h").await;
+
+    let [answer] = &bot.discord.written_messages_in(ticket)[..] else {
+        panic!("one answer expected");
+    };
+    assert_unexpected(answer, COMMAND_DID_NOT_FINISH);
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_channel_that_force_close_does_not_handle_is_refused() {
     let bot = Bot::start().await;
     let channel = bot.discord.add_ticket_channel(None);
