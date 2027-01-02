@@ -34,6 +34,10 @@ impl Command for CloseCommand {
         get_translated_message(config, "help.close", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![CLOSE.described(Text::ClosesThisTicket)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

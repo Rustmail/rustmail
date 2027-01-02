@@ -36,6 +36,7 @@ pub mod status;
 pub mod surface;
 pub mod take;
 pub mod ticket;
+pub mod usage;
 pub mod version;
 
 pub use add_reminder::*;
@@ -67,6 +68,7 @@ pub use status::*;
 pub use surface::*;
 pub use take::*;
 pub use ticket::*;
+pub use usage::*;
 pub use version::*;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

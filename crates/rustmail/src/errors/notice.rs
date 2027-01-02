@@ -10,6 +10,7 @@ const REFERENCE_CODE_LENGTH: usize = 5;
 const REFERENCE_CODE_CHARACTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 enum Explanation {
+    UsageError(UsageError),
     Usage {
         key: &'static str,
         params: HashMap<String, String>,
@@ -40,6 +41,16 @@ async fn error_notice(
     config: &Config,
 ) -> Notice {
     match explain(error, surface) {
+        Explanation::UsageError(UsageError {
+            usage,
+            headline,
+            expected,
+        }) => Notice::UsageError {
+            headline,
+            expected,
+            usage: usage.on(surface),
+            example: usage.example_on(surface, config.language.get_default_language()),
+        },
         Explanation::Usage { key, params } => Notice::UsageHint {
             hint: get_translated_message(config, key, Some(&params), None, None, None)
                 .await
@@ -167,6 +178,7 @@ fn explain_message_error(error: &MessageError) -> Explanation {
 
 fn explain_command_error(error: &CommandError, surface: &Surface) -> Explanation {
     match error {
+        CommandError::WrongUsage(error) => Explanation::UsageError(error.clone()),
         CommandError::InvalidFormat => usage("command.invalid_format"),
         CommandError::MissingArguments => usage("command.missing_arguments"),
         CommandError::InvalidArguments(typed) => Explanation::Usage {

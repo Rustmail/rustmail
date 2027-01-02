@@ -13,6 +13,14 @@ const ORANGE: u32 = 0xe67e22;
 const RED: u32 = 0xed4245;
 
 fn refusal(description: &str) -> Value {
+    orange_embed(description)
+}
+
+fn usage_error_notice(description: &str) -> Value {
+    orange_embed(description)
+}
+
+fn orange_embed(description: &str) -> Value {
     json!([{ "type": "rich", "color": ORANGE, "description": description }])
 }
 
@@ -113,10 +121,37 @@ async fn a_slash_command_typed_wrongly_is_answered_without_a_public_thinking() {
     bot.receive_slash_command(ticket, staff, "close", soon)
         .await;
 
-    assert_eq!(bot.discord.messages_only_visible_to(staff).len(), 1);
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [usage_error_notice(
+            "**✏️ `soon` is not a duration.**\n\
+             Expected: a number followed by `s`, `m`, `h` or `d`\n\
+             Usage: `/close [time_before_close] [silent] [cancel]`\n\
+             Example: `/close time_before_close:2h`"
+        )]
+    );
     assert!(bot.discord.written_messages_in(ticket).is_empty());
     assert!(!bot.discord.ever_showed_public_thinking());
     assert!(!bot.discord.shows_thinking());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_usage_error_shows_how_to_write_the_text_command() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+
+    bot.receive_text_command(ticket, "!close soon").await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(ticket)),
+        [usage_error_notice(
+            "**✏️ `soon` is not a duration.**\n\
+             Expected: a number followed by `s`, `m`, `h` or `d`\n\
+             Usage: `!close [time_before_close] [--silent] [cancel]`\n\
+             Example: `!close 2h`"
+        )]
+    );
     bot.db.cleanup().await;
 }
 

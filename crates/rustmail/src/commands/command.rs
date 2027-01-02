@@ -20,6 +20,13 @@ impl Surfaces {
     pub fn text(self) -> bool {
         self != Surfaces::SlashOnly
     }
+
+    pub fn include(self, surface: &Surface) -> bool {
+        match surface {
+            Surface::Slash => self.slash(),
+            Surface::Text { .. } => self.text(),
+        }
+    }
 }
 
 pub trait Command: Send + Sync + 'static {
@@ -44,6 +51,10 @@ pub trait Command: Send + Sync + 'static {
     }
 
     fn doc(&self, config: &Config) -> impl Future<Output = String> + Send;
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        Vec::new()
+    }
 
     fn slash_definitions(
         &self,
@@ -85,6 +96,7 @@ pub trait DynCommand: Send + Sync {
     fn community(&self) -> bool;
     fn ephemeral(&self) -> bool;
     fn doc<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, String>;
+    fn usages(&self) -> Vec<DescribedUsage>;
     fn slash_definitions<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, Vec<CreateCommand>>;
     fn community_definitions<'a>(&'a self, config: &'a Config)
     -> BoxFuture<'a, Vec<CreateCommand>>;
@@ -115,6 +127,10 @@ impl<C: Command> DynCommand for C {
 
     fn doc<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, String> {
         Box::pin(Command::doc(self, config))
+    }
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        Command::usages(self)
     }
 
     fn slash_definitions<'a>(&'a self, config: &'a Config) -> BoxFuture<'a, Vec<CreateCommand>> {

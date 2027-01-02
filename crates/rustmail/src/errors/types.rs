@@ -1,4 +1,6 @@
 use super::with_its_causes;
+use crate::prelude::commands::*;
+use crate::prelude::i18n::*;
 use serenity::Error as SerenityError;
 use serenity::all::{ChannelId, RoleId};
 use sqlx::Error as SqlxError;
@@ -45,6 +47,7 @@ pub enum DiscordError {
 
 #[derive(Debug, Clone)]
 pub enum CommandError {
+    WrongUsage(UsageError),
     InvalidFormat,
     MissingArguments,
     InvalidArguments(String),
@@ -190,6 +193,9 @@ impl fmt::Display for CommandError {
             CommandError::InvalidReminderFormat => write!(f, "Invalid reminder format"),
             CommandError::TicketAlreadyTaken => write!(f, "Ticket already taken"),
             CommandError::Usage { key } => write!(f, "Usage: {}", key),
+            CommandError::WrongUsage(error) => {
+                write!(f, "{}", error.headline.in_language(Language::English))
+            }
             CommandError::TicketCategoryNotFound(name) => {
                 write!(f, "Ticket category not found: {}", name)
             }
