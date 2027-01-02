@@ -13,7 +13,6 @@ use serenity::all::{
     ChannelId, ChannelType, CommandOptionType, Context, CreateCommand, CreateCommandOption,
     EditChannel, GuildId,
 };
-use serenity::http::HttpError;
 use std::collections::HashMap;
 
 pub struct MoveCommand;
@@ -77,15 +76,17 @@ impl Command for MoveCommand {
         let ctx = invocation.ctx();
         current_ticket(invocation, pool).await?;
 
-        let categories = staff_categories(ctx, config).await;
-        if categories.is_empty() {
-            return Err(ModmailError::Discord(DiscordError::FailedToFetchCategories));
-        }
-        let (category_id, category_name) = match args {
-            MoveArgs::Category(id) => categories.into_iter().find(|(category, _)| *category == id),
-            MoveArgs::Named(name) => find_best_match_category(&name, &categories),
-        }
-        .ok_or(ModmailError::Thread(ThreadError::CategoryNotFound))?;
+        let categories = staff_categories(ctx, config).await?;
+        let (found, wanted) = match args {
+            MoveArgs::Category(id) => (
+                categories.into_iter().find(|(category, _)| *category == id),
+                id.to_string(),
+            ),
+            MoveArgs::Named(name) => (find_best_match_category(&name, &categories), name),
+        };
+        let (category_id, category_name) = found.ok_or(ModmailError::Thread(
+            ThreadError::DiscordCategoryNotFound(wanted),
+        ))?;
 
         let permissions = get_category_permissions_overwrites(ctx, category_id).await?;
         invocation
@@ -114,23 +115,28 @@ impl Command for MoveCommand {
     }
 }
 
-async fn staff_categories(ctx: &Context, config: &Config) -> Vec<(ChannelId, String)> {
+async fn staff_categories(
+    ctx: &Context,
+    config: &Config,
+) -> ModmailResult<Vec<(ChannelId, String)>> {
     let staff_guild = GuildId::new(config.bot.get_staff_guild_id());
-    match staff_guild.channels(&ctx.http).await {
-        Ok(channels) => channels
-            .into_iter()
-            .filter(|(_, channel)| channel.kind == ChannelType::Category)
-            .map(|(id, channel)| (id, channel.name))
-            .collect(),
-        Err(_) => Vec::new(),
-    }
+    Ok(staff_guild
+        .channels(&ctx.http)
+        .await?
+        .into_iter()
+        .filter(|(_, channel)| channel.kind == ChannelType::Category)
+        .map(|(id, channel)| (id, channel.name))
+        .collect())
 }
 
-fn move_error(err: serenity::Error) -> ModmailError {
-    if let serenity::Error::Http(HttpError::UnsuccessfulRequest(ref response)) = err
-        && matches!(response.error.code, 30013 | 30030)
-    {
-        return ModmailError::Discord(DiscordError::CategoryFull);
+fn move_error(error: serenity::Error) -> ModmailError {
+    const TOO_MANY_CHANNELS: isize = 30013;
+    const TOO_MANY_CHANNELS_IN_CATEGORY: isize = 30030;
+
+    match discord_error_code(&error) {
+        Some(TOO_MANY_CHANNELS | TOO_MANY_CHANNELS_IN_CATEGORY) => {
+            ModmailError::Discord(DiscordError::CategoryFull)
+        }
+        _ => error.into(),
     }
-    ModmailError::from(err)
 }

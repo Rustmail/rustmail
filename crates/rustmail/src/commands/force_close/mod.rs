@@ -57,28 +57,21 @@ impl Command for ForceCloseCommand {
         let channel_id = invocation.channel_id();
 
         if is_a_ticket_channel(channel_id, pool).await? {
-            let orphaned = is_orphaned_thread_channel(channel_id, pool)
-                .await
-                .map_err(|e| ModmailError::Database(DatabaseError::QueryFailed(e.to_string())))?;
-            if !orphaned {
+            if !is_orphaned_thread_channel(channel_id, pool).await? {
                 return Err(ModmailError::Thread(ThreadError::UserStillInServer));
             }
         } else {
             let category_id = channel_id
                 .to_channel(ctx)
-                .await
-                .ok()
-                .and_then(|channel| channel.guild())
+                .await?
+                .guild()
                 .and_then(|channel| channel.parent_id);
             if category_id.map(|id| id.get()) != Some(config.thread.inbox_category_id) {
-                return Err(ModmailError::Thread(ThreadError::NotAThreadChannel));
+                return Err(ModmailError::Thread(ThreadError::NotALeftoverChannel));
             }
         }
 
-        channel_id
-            .delete(ctx)
-            .await
-            .map_err(|e| ModmailError::Discord(DiscordError::ApiError(e.to_string())))?;
+        channel_id.delete(ctx).await?;
         Ok(())
     }
 }

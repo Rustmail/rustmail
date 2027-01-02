@@ -19,3 +19,18 @@ pub async fn reply_to(
         .inspect_err(|error| eprintln!("Failed to answer a message: {error}"))
         .ok()
 }
+
+pub async fn send_private_followup(
+    http: &Http,
+    config: &Config,
+    interaction_token: &str,
+    notice: &Notice,
+) {
+    let answer = notice.to_private_followup(config.language.get_default_language());
+    if let Err(error) = http
+        .create_followup_message(interaction_token, &answer, Vec::new())
+        .await
+    {
+        eprintln!("Failed to answer an interaction privately: {error}");
+    }
+}

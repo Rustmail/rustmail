@@ -3,8 +3,11 @@ use crate::test_support::*;
 use serde_json::{Value, json};
 use serenity::all::HttpBuilder;
 use std::net::TcpListener;
+use std::process::Command;
+use std::sync::atomic::Ordering;
 
 const ORANGE: u32 = 0xe67e22;
+const RED: u32 = 0xed4245;
 
 fn refusal(description: &str) -> Value {
     json!([{ "type": "rich", "color": ORANGE, "description": description }])
@@ -15,6 +18,206 @@ fn embeds(messages: &[Value]) -> Vec<Value> {
         .iter()
         .map(|message| message["embeds"].clone())
         .collect()
+}
+
+fn reference_code_of(answer: &Value) -> String {
+    let footer = answer["embeds"][0]["footer"]["text"]
+        .as_str()
+        .expect("footer");
+    let code = footer.rsplit(' ').next().expect("reference code");
+    assert_eq!(code.len(), 5, "{footer}");
+    code.to_string()
+}
+
+fn assert_unexpected(answer: &Value, description: &str) {
+    let embed = &answer["embeds"][0];
+    assert_eq!(embed["color"], json!(RED));
+    assert_eq!(embed["description"], json!(description));
+    reference_code_of(answer);
+}
+
+fn show_snippet(name: &str) -> Value {
+    let key = json!({ "name": "key", "type": 3, "value": name });
+    json!([{ "name": "show", "type": 1, "options": [key] }])
+}
+
+const COMMAND_DID_NOT_FINISH: &str = "**❌ Something went wrong, and the command did not finish.**\nTry again. If it happens again, give this code to the person who runs the bot.";
+
+const UNDER_MAINTENANCE: &str =
+    "**🚫 The bot is under maintenance.**\nOnly bot admins can use it for now. Try again later.";
+
+#[tokio::test]
+async fn a_refusal_replies_to_the_text_command() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+
+    let typed = bot
+        .receive_text_command(channel, "!snippet show refnd")
+        .await;
+
+    let [answer] = &bot.discord.written_messages_in(channel)[..] else {
+        panic!("one answer expected");
+    };
+    assert_eq!(
+        answer["embeds"],
+        refusal("**🚫 There is no snippet named `refnd`.**\nSee them all with `!snippet list`.")
+    );
+    assert_eq!(
+        answer["message_reference"]["message_id"],
+        json!(typed.to_string())
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_refusal_raised_after_a_public_thinking_is_private() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    let staff = bot.discord.owner_id;
+
+    bot.receive_slash_command(channel, staff, "snippet", show_snippet("refnd"))
+        .await;
+
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [refusal(
+            "**🚫 There is no snippet named `refnd`.**\nSee them all with `/snippet list`."
+        )]
+    );
+    assert!(bot.discord.written_messages_in(channel).is_empty());
+    assert!(!bot.discord.shows_thinking());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_refusal_raised_after_a_public_answer_is_private() {
+    let bot = Bot::start().await;
+    let user_id = bot.discord.add_member(&[]);
+    let ticket = bot.open_ticket_with(user_id).await;
+    let staff = bot.discord.owner_id;
+    bot.discord.refuse_dms_to(user_id);
+
+    let message = json!([{ "name": "message", "type": 3, "value": "hello" }]);
+    bot.receive_slash_command(ticket, staff, "reply", message)
+        .await;
+
+    assert_eq!(bot.discord.written_messages_in(ticket).len(), 1);
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [refusal(
+            "**🚫 The user did not receive your reply.**\nThey may have blocked the bot or turned off their direct messages."
+        )]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_unexpected_error_raised_after_a_public_thinking_is_private() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+    let staff = bot.discord.owner_id;
+    bot.db.pool.close().await;
+
+    bot.receive_slash_command(ticket, staff, "take", json!([]))
+        .await;
+
+    let [answer] = &bot.discord.messages_only_visible_to(staff)[..] else {
+        panic!("one private answer expected");
+    };
+    assert_unexpected(answer, COMMAND_DID_NOT_FINISH);
+    assert!(bot.discord.written_messages_in(ticket).is_empty());
+    assert!(!bot.discord.shows_thinking());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_code_shown_on_discord_finds_the_cause_in_the_terminal() {
+    const TEST: &str = "errors::tests::the_code_shown_on_discord_finds_the_cause_in_the_terminal";
+    const IN_ITS_OWN_TERMINAL: &str = "RUSTMAIL_TEST_IN_ITS_OWN_TERMINAL";
+    const SHOWN: &str = "shown on Discord: ";
+
+    if std::env::var_os(IN_ITS_OWN_TERMINAL).is_some() {
+        let bot = Bot::start().await;
+        let ticket = bot.open_ticket_with(unique_id()).await;
+        bot.db.pool.close().await;
+        bot.receive_text_command(ticket, "!take").await;
+        let answer = &bot.discord.written_messages_in(ticket)[0];
+        assert_unexpected(answer, COMMAND_DID_NOT_FINISH);
+        println!("{SHOWN}{}", reference_code_of(answer));
+        bot.db.cleanup().await;
+        return;
+    }
+
+    let run = Command::new(std::env::current_exe().expect("test program"))
+        .args(["--exact", TEST, "--nocapture"])
+        .env(IN_ITS_OWN_TERMINAL, "1")
+        .output()
+        .expect("run in its own terminal");
+    let printed = String::from_utf8_lossy(&run.stdout);
+    let terminal = String::from_utf8_lossy(&run.stderr);
+    let code = printed
+        .lines()
+        .find_map(|line| Some(line.split_once(SHOWN)?.1))
+        .expect("reference code");
+    assert!(
+        terminal
+            .lines()
+            .any(|line| line.contains(code) && line.contains("closed pool")),
+        "{terminal}"
+    );
+}
+
+#[tokio::test]
+async fn someone_outside_the_staff_is_refused_privately() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    let outsider = bot.discord.add_member(&[]);
+
+    bot.receive_slash_command(channel, outsider, "help", json!([]))
+        .await;
+
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(outsider)),
+        [refusal(
+            "**🚫 You do not have access to this command.**\nOnly the staff of this server can use it."
+        )]
+    );
+    assert!(bot.discord.written_messages_in(channel).is_empty());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_slash_command_is_refused_privately_during_maintenance() {
+    let bot = Bot::start().await;
+    let staff = bot.discord.add_staff_member();
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    bot.maintenance_mode.store(true, Ordering::Relaxed);
+
+    bot.receive_slash_command(channel, staff, "help", json!([]))
+        .await;
+
+    assert_eq!(
+        embeds(&bot.discord.messages_only_visible_to(staff)),
+        [refusal(UNDER_MAINTENANCE)]
+    );
+    assert!(bot.discord.written_messages_in(channel).is_empty());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_text_command_is_refused_during_maintenance() {
+    let bot = Bot::start().await;
+    let staff = bot.discord.add_staff_member();
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+    bot.maintenance_mode.store(true, Ordering::Relaxed);
+
+    bot.receive_text_command_from(staff, channel, "!help").await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(channel)),
+        [refusal(UNDER_MAINTENANCE)]
+    );
+    bot.db.cleanup().await;
 }
 
 #[tokio::test]
@@ -32,6 +235,22 @@ async fn a_user_outside_the_server_is_told_why_their_message_did_not_reach_the_t
         )]
     );
     assert!(bot.discord.channels_in(bot.inbox).is_empty());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_channel_that_force_close_does_not_handle_is_refused() {
+    let bot = Bot::start().await;
+    let channel = bot.discord.add_ticket_channel(None);
+
+    bot.receive_text_command(channel, "!force_close").await;
+
+    assert_eq!(
+        embeds(&bot.discord.written_messages_in(channel)),
+        [refusal(
+            "**🚫 This channel is not a ticket.**\nThis command only deletes channels left in the inbox category."
+        )]
+    );
     bot.db.cleanup().await;
 }
 

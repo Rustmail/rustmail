@@ -1,9 +1,6 @@
 use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
-use serenity::all::{
-    ChannelId, Colour, CommandInteraction, Context, CreateEmbed, CreateInteractionResponseFollowup,
-    CreateMessage, Message, UserId,
-};
+use serenity::all::UserId;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -14,7 +11,6 @@ pub struct ErrorHandler {
     user_languages: Arc<RwLock<HashMap<UserId, LanguagePreferences>>>,
     guild_languages: Arc<RwLock<HashMap<u64, Language>>>,
     default_language: Language,
-    command_prefix: String,
 }
 
 impl ErrorHandler {
@@ -24,7 +20,6 @@ impl ErrorHandler {
             user_languages: Arc::new(RwLock::new(HashMap::new())),
             guild_languages: Arc::new(RwLock::new(HashMap::new())),
             default_language: Language::English,
-            command_prefix: String::new(),
         }
     }
 
@@ -33,11 +28,6 @@ impl ErrorHandler {
             default_language,
             ..Self::new()
         }
-    }
-
-    pub fn with_command_prefix(mut self, prefix: &str) -> Self {
-        self.command_prefix = prefix.to_string();
-        self
     }
 
     pub async fn get_user_language(&self, user_id: UserId, guild_id: Option<u64>) -> Language {
@@ -52,201 +42,6 @@ impl ErrorHandler {
         }
 
         self.default_language
-    }
-
-    pub async fn _set_guild_language(&self, guild_id: u64, language: Language) {
-        self.guild_languages
-            .write()
-            .await
-            .insert(guild_id, language);
-
-        let mut dict_manager = self.dictionary_manager.write().await;
-        dict_manager.load_language(language);
-    }
-
-    pub async fn handle_error(
-        &self,
-        error: &ModmailError,
-        user_id: Option<UserId>,
-        guild_id: Option<u64>,
-    ) -> FormattedError {
-        let language = if let Some(uid) = user_id {
-            self.get_user_language(uid, guild_id).await
-        } else {
-            self.default_language
-        };
-
-        let dict_manager = self.dictionary_manager.read().await;
-        let message = dict_manager
-            .translate_error(error, language)
-            .replace("{prefix}", &self.command_prefix);
-
-        FormattedError {
-            message,
-            language,
-            error_type: self.get_error_type(error),
-            severity: self.get_error_severity(error),
-            _should_log: self.should_log_error(error),
-            _user_facing: true,
-        }
-    }
-
-    #[allow(
-        clippy::result_large_err,
-        reason = "serenity::Error is returned unchanged to the caller"
-    )]
-    pub async fn _send_error_message(
-        &self,
-        ctx: &Context,
-        channel_id: ChannelId,
-        error: &ModmailError,
-        user_id: Option<UserId>,
-        guild_id: Option<u64>,
-    ) -> Result<Message, serenity::Error> {
-        let formatted_error = self.handle_error(error, user_id, guild_id).await;
-
-        let embed = self.create_error_embed(&formatted_error).await;
-        let message = CreateMessage::new().embed(embed);
-
-        channel_id.send_message(&ctx.http, message).await
-    }
-
-    #[allow(
-        clippy::result_large_err,
-        reason = "serenity::Error is returned unchanged to the caller"
-    )]
-    pub async fn reply_to_msg_with_error(
-        &self,
-        ctx: &Context,
-        msg: &Message,
-        error: &ModmailError,
-    ) -> Result<Message, serenity::Error> {
-        let formatted_error = self
-            .handle_error(error, Some(msg.author.id), msg.guild_id.map(|g| g.get()))
-            .await;
-
-        let embed = self.create_error_embed(&formatted_error).await;
-        msg.channel_id
-            .send_message(&ctx.http, CreateMessage::new().embed(embed))
-            .await
-    }
-
-    #[allow(
-        clippy::result_large_err,
-        reason = "serenity::Error is returned unchanged to the caller"
-    )]
-    pub async fn reply_to_command_with_error(
-        &self,
-        ctx: &Context,
-        command: &CommandInteraction,
-        error: &ModmailError,
-    ) -> Result<Message, serenity::Error> {
-        let formatted_error = self
-            .handle_error(
-                error,
-                Some(command.user.id),
-                command.guild_id.map(|g| g.get()),
-            )
-            .await;
-
-        let embed = self.create_error_embed(&formatted_error).await;
-
-        command
-            .create_followup(
-                &ctx.http,
-                CreateInteractionResponseFollowup::new().embed(embed),
-            )
-            .await
-    }
-
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "errors become Notices from #651 on"
-    )]
-    async fn create_error_embed(&self, formatted_error: &FormattedError) -> CreateEmbed {
-        let color = match formatted_error.severity {
-            ErrorSeverity::High => Colour::RED,
-            ErrorSeverity::Medium => Colour::ORANGE,
-            ErrorSeverity::Low => Colour::GOLD,
-        };
-
-        let emoji = match formatted_error.severity {
-            ErrorSeverity::High => "❌",
-            ErrorSeverity::Medium => "⚠️",
-            ErrorSeverity::Low => "ℹ️",
-        };
-
-        CreateEmbed::new()
-            .title(format!("{} Error", emoji))
-            .description(&formatted_error.message)
-            .color(color)
-            .footer(serenity::all::CreateEmbedFooter::new(format!(
-                "Error Type: {} | Language: {}",
-                formatted_error.error_type,
-                formatted_error.language.code()
-            )))
-            .timestamp(serenity::all::Timestamp::now())
-    }
-
-    fn get_error_type(&self, error: &ModmailError) -> String {
-        match error {
-            ModmailError::Database(_) => "Database".to_string(),
-            ModmailError::Discord(_) => "Discord".to_string(),
-            ModmailError::Command(_) => "Command".to_string(),
-            ModmailError::Thread(_) => "Thread".to_string(),
-            ModmailError::Message(_) => "Message".to_string(),
-            ModmailError::Config(_) => "Config".to_string(),
-            ModmailError::Permission(_) => "Permission".to_string(),
-            ModmailError::Generic(_) => "Generic".to_string(),
-        }
-    }
-
-    pub fn get_error_severity(&self, error: &ModmailError) -> ErrorSeverity {
-        match error {
-            ModmailError::Database(_) => ErrorSeverity::High,
-            ModmailError::Discord(_) => ErrorSeverity::Low,
-            ModmailError::Command(_) => ErrorSeverity::Low,
-            ModmailError::Thread(_) => ErrorSeverity::Medium,
-            ModmailError::Message(_) => ErrorSeverity::Low,
-            ModmailError::Config(_) => ErrorSeverity::High,
-            ModmailError::Permission(_) => ErrorSeverity::Medium,
-            ModmailError::Generic(_) => ErrorSeverity::Medium,
-        }
-    }
-
-    pub fn should_log_error(&self, error: &ModmailError) -> bool {
-        match self.get_error_severity(error) {
-            ErrorSeverity::High => true,
-            ErrorSeverity::Medium => true,
-            ErrorSeverity::Low => false,
-        }
-    }
-
-    pub async fn _get_help_text(
-        &self,
-        command: &str,
-        user_id: Option<UserId>,
-        guild_id: Option<u64>,
-    ) -> String {
-        let language = if let Some(uid) = user_id {
-            self.get_user_language(uid, guild_id).await
-        } else {
-            self.default_language
-        };
-
-        let key = format!("help.{}", command);
-        let dict_manager = self.dictionary_manager.read().await;
-        dict_manager.get_message(language, &key, None, None)
-    }
-
-    pub async fn _load_custom_dictionary(
-        &self,
-        language: Language,
-        _file_path: &str,
-    ) -> ModmailResult<()> {
-        let mut dict_manager = self.dictionary_manager.write().await;
-        dict_manager.load_language(language);
-        Ok(())
     }
 
     pub async fn get_dictionary_message(
@@ -264,149 +59,5 @@ impl ErrorHandler {
 impl Default for ErrorHandler {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct FormattedError {
-    pub message: String,
-    pub language: Language,
-    pub error_type: String,
-    pub severity: ErrorSeverity,
-    pub _should_log: bool,
-    pub _user_facing: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErrorSeverity {
-    High,
-    Medium,
-    Low,
-}
-
-#[async_trait::async_trait]
-pub trait _ErrorHandling {
-    async fn handle_error_with_reply(
-        &self,
-        ctx: &Context,
-        msg: &Message,
-        error: &ModmailError,
-        error_handler: &ErrorHandler,
-    ) -> Result<(), serenity::Error>;
-
-    async fn handle_result_with_reply<T: Send>(
-        &self,
-        ctx: &Context,
-        msg: &Message,
-        result: ModmailResult<T>,
-        error_handler: &ErrorHandler,
-    ) -> Option<T>;
-}
-
-#[async_trait::async_trait]
-impl _ErrorHandling for Message {
-    async fn handle_error_with_reply(
-        &self,
-        ctx: &Context,
-        msg: &Message,
-        error: &ModmailError,
-        error_handler: &ErrorHandler,
-    ) -> Result<(), serenity::Error> {
-        error_handler
-            .reply_to_msg_with_error(ctx, msg, error)
-            .await?;
-        Ok(())
-    }
-
-    async fn handle_result_with_reply<T: Send>(
-        &self,
-        ctx: &Context,
-        msg: &Message,
-        result: ModmailResult<T>,
-        error_handler: &ErrorHandler,
-    ) -> Option<T> {
-        match result {
-            Ok(value) => Some(value),
-            Err(error) => {
-                let _ = self
-                    .handle_error_with_reply(ctx, msg, &error, error_handler)
-                    .await;
-                None
-            }
-        }
-    }
-}
-
-#[macro_export]
-macro_rules! handle_error {
-    ($ctx:expr, $msg:expr, $result:expr, $error_handler:expr) => {
-        match $result {
-            Ok(value) => value,
-            Err(error) => {
-                let _ = $error_handler
-                    .reply_to_msg_with_error($ctx, $msg, &error)
-                    .await;
-                return;
-            }
-        }
-    };
-}
-
-#[macro_export]
-macro_rules! translate_error {
-    ($error:expr, $language:expr, $dict_manager:expr) => {
-        $dict_manager.translate_error($error, $language)
-    };
-}
-
-#[derive(Debug, Clone)]
-pub struct _ErrorContext {
-    pub command: Option<String>,
-    pub user_id: Option<UserId>,
-    pub channel_id: Option<ChannelId>,
-    pub guild_id: Option<u64>,
-    pub additional_info: HashMap<String, String>,
-}
-
-impl _ErrorContext {
-    pub fn _new() -> Self {
-        Self {
-            command: None,
-            user_id: None,
-            channel_id: None,
-            guild_id: None,
-            additional_info: HashMap::new(),
-        }
-    }
-
-    pub fn _with_command(mut self, command: String) -> Self {
-        self.command = Some(command);
-        self
-    }
-
-    pub fn _with_user(mut self, user_id: UserId) -> Self {
-        self.user_id = Some(user_id);
-        self
-    }
-
-    pub fn _with_channel(mut self, channel_id: ChannelId) -> Self {
-        self.channel_id = Some(channel_id);
-        self
-    }
-
-    pub fn _with_guild(mut self, guild_id: u64) -> Self {
-        self.guild_id = Some(guild_id);
-        self
-    }
-
-    pub fn _with_info(mut self, key: String, value: String) -> Self {
-        self.additional_info.insert(key, value);
-        self
-    }
-}
-
-impl Default for _ErrorContext {
-    fn default() -> Self {
-        Self::_new()
     }
 }

@@ -369,9 +369,7 @@ pub async fn set_alert_for_staff(
     .await?;
 
     if existing.is_some() {
-        return Err(ModmailError::Database(DatabaseError::InsertFailed(
-            "".to_string(),
-        )));
+        return Err(ModmailError::Command(CommandError::AlertAlreadySet));
     }
 
     sqlx::query!(

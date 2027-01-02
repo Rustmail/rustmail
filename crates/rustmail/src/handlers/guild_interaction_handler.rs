@@ -4,11 +4,8 @@ use crate::prelude::errors::*;
 use crate::prelude::features::*;
 use crate::prelude::modules::*;
 use crate::prelude::types::*;
-use crate::utils::{
-    MessageBuilder, defer_response, defer_response_ephemeral, is_bot_admin, is_staff_member,
-    is_staff_user, responds_ephemerally,
-};
-use serenity::all::{Context, EventHandler, Interaction};
+use crate::prelude::utils::*;
+use serenity::all::{CommandInteraction, Context, EventHandler, Interaction};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -33,6 +30,16 @@ impl InteractionHandler {
             pagination,
             maintenance_mode,
         }
+    }
+
+    async fn refuse(&self, ctx: &Context, command: CommandInteraction, refusal: ModmailError) {
+        if let Err(error) = defer_response_ephemeral(ctx, &command).await {
+            eprintln!("Failed to defer command {}: {error}", command.data.name);
+            return;
+        }
+        Invocation::slash(ctx.clone(), command, true)
+            .reply_error(&self.config, &refusal)
+            .await;
     }
 }
 
@@ -93,13 +100,8 @@ impl EventHandler for InteractionHandler {
                     None => true,
                 };
                 if !is_staff {
-                    if defer_response_ephemeral(&ctx, &command).await.is_ok()
-                        && let Some(error_handler) = &self.config.error_handler
-                    {
-                        let _ = error_handler
-                            .reply_to_command_with_error(&ctx, &command, &permission_denied())
-                            .await;
-                    }
+                    let refusal = ModmailError::Permission(PermissionError::NotStaff);
+                    self.refuse(&ctx, command, refusal).await;
                     return;
                 }
 
@@ -107,18 +109,8 @@ impl EventHandler for InteractionHandler {
                     && let Some(guild_id) = command.guild_id
                     && !is_bot_admin(&ctx, &self.config, Some(guild_id), command.user.id).await
                 {
-                    defer_response(&ctx, &command, &self.config).await.ok();
-
-                    let _ = MessageBuilder::system_message(&ctx, &self.config)
-                        .translated_content(
-                            "status.maintenance_mode_active",
-                            None,
-                            Some(command.user.id),
-                            command.guild_id.map(|g| g.get()),
-                        )
-                        .await
-                        .send_interaction_followup(&command, true)
-                        .await;
+                    let refusal = ModmailError::Command(CommandError::UnderMaintenance);
+                    self.refuse(&ctx, command, refusal).await;
                     return;
                 }
 

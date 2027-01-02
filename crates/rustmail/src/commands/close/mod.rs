@@ -111,9 +111,7 @@ async fn cancel_scheduled_closure(
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
     if !delete_scheduled_closure(&thread.id, pool).await? {
-        return Err(ModmailError::Command(
-            CommandError::NoSchedulableClosureToCancel,
-        ));
+        return Err(ModmailError::Command(CommandError::NoScheduledClosure));
     }
 
     let _ = invocation
@@ -182,7 +180,9 @@ async fn close_now(
 ) -> ModmailResult<()> {
     if let Some(remaining) = remaining_scheduled_seconds(&thread.id, pool).await? {
         return Err(ModmailError::Command(
-            CommandError::ClosureAlreadyScheduled(remaining),
+            CommandError::ClosureAlreadyScheduled {
+                closes_in: Duration::from_secs(remaining as u64),
+            },
         ));
     }
 

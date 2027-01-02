@@ -147,11 +147,11 @@ impl EventHandler for GuildMessagesHandler {
             if self.maintenance_mode.load(Ordering::Relaxed)
                 && !is_bot_admin(&ctx, &self.config, msg.guild_id, msg.author.id).await
             {
-                let _ = MessageBuilder::system_message(&ctx, &self.config)
-                    .translated_content("status.maintenance_mode_active", None, None, None)
-                    .await
-                    .to_channel(msg.channel_id)
-                    .send(true)
+                Invocation::text(ctx, msg)
+                    .reply_error(
+                        &self.config,
+                        &ModmailError::Command(CommandError::UnderMaintenance),
+                    )
                     .await;
                 return;
             }

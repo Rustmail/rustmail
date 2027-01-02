@@ -44,7 +44,7 @@ impl RoleQuery {
 
     pub fn label(&self) -> String {
         match self {
-            RoleQuery::Id(id) => format!("<@&{id}>"),
+            RoleQuery::Id(id) => id.to_string(),
             RoleQuery::Name(name) => name.clone(),
         }
     }

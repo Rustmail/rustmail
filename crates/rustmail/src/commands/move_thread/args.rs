@@ -10,7 +10,7 @@ pub enum MoveArgs {
 
 pub fn parse_move_text(args: &str) -> ModmailResult<MoveArgs> {
     if args.is_empty() {
-        return Err(ModmailError::Thread(ThreadError::CategoryNotFound));
+        return Err(ModmailError::Command(CommandError::MissingArguments));
     }
     Ok(MoveArgs::Named(args.to_string()))
 }

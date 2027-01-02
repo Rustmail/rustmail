@@ -159,10 +159,7 @@ pub fn load_config(path: &str) -> Option<Config> {
             Language::English
         });
     config_response.language.default_language = default_language.code().to_string();
-    let error_handler = Arc::new(
-        ErrorHandler::with_language(default_language)
-            .with_command_prefix(&config_response.command.prefix),
-    );
+    let error_handler = Arc::new(ErrorHandler::with_language(default_language));
 
     Some(Config {
         bot,

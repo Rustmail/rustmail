@@ -76,28 +76,29 @@ impl Command for DeleteCommand {
         let number = match args {
             DeleteArgs::Number(number) => number,
             DeleteArgs::Message(message_id) => {
-                let message = get_thread_message_by_message_id(&message_id.to_string(), pool)
-                    .await
-                    .map_err(|_| message_not_found(""))?;
-                if message.thread_id != ticket.id {
-                    return Err(message_not_found(""));
-                }
-                message
-                    .message_number
-                    .ok_or_else(|| message_not_found(""))?
+                let message = get_thread_message_by_message_id(&message_id.to_string(), pool).await;
+                let number = match message {
+                    Ok(message) if message.thread_id == ticket.id => message.message_number,
+                    Ok(_) | Err(ModmailError::Message(MessageError::MessageNotFound(_))) => None,
+                    Err(error) => return Err(error),
+                };
+                number.ok_or(ModmailError::Message(MessageError::NotAStaffReply))?
             }
         };
 
         let user_id = UserId::new(ticket.user_id as u64);
         let ids = get_message_ids_by_number(number, &ticket.id, pool)
             .await?
-            .ok_or_else(|| message_not_found(&number.to_string()))?;
+            .ok_or(ModmailError::Message(MessageError::NoStaffReplyNumbered(
+                number,
+            )))?;
 
-        if let Some(id) = parse_message_id(&ids.inbox_message_id)
-            && let Err(e) = invocation.channel_id().delete_message(&ctx.http, id).await
-        {
-            eprintln!("Failed to delete inbox message: {e}");
-            return Err(ModmailError::Command(CommandError::DiscordDeleteFailed));
+        if let Some(id) = parse_message_id(&ids.inbox_message_id) {
+            invocation
+                .channel_id()
+                .delete_message(&ctx.http, id)
+                .await
+                .map_err(failed_to("delete a staff reply from its ticket"))?;
         }
 
         if let Some(id) = parse_message_id(&ids.dm_message_id) {
@@ -111,9 +112,7 @@ impl Command for DeleteCommand {
         }
 
         if let Some(id) = ids.dm_message_id.as_ref().or(ids.inbox_message_id.as_ref()) {
-            delete_message(id, pool)
-                .await
-                .map_err(|e| ModmailError::Database(DatabaseError::QueryFailed(e.to_string())))?;
+            delete_message(id, pool).await?;
         }
         if let Err(e) =
             update_message_numbers_after_deletion(&ticket.channel_id, number, pool).await

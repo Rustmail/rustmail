@@ -1,7 +1,8 @@
 use super::{Notice, NoticeButton};
 use crate::prelude::i18n::*;
 use serenity::all::{
-    Colour, CreateActionRow, CreateButton, CreateEmbed, CreateEmbedFooter, CreateMessage,
+    Colour, CreateActionRow, CreateButton, CreateEmbed, CreateEmbedFooter,
+    CreateInteractionResponseFollowup, CreateMessage,
 };
 
 const GREY: Colour = Colour::new(0x99aab5);
@@ -25,11 +26,34 @@ enum Look {
 }
 
 impl Notice {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one place that turns a Notice into a Discord message"
+    )]
     pub fn to_message(&self, language: Language) -> CreateMessage {
-        let message = self.look(language).to_message();
+        let message = match self.look(language).into_parts() {
+            Parts::Content(content) => CreateMessage::new().content(content),
+            Parts::Embed(embed) => CreateMessage::new().embed(*embed),
+        };
         match self.buttons() {
             [] => message,
             buttons => message.components(button_rows(buttons, language)),
+        }
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one place that turns a Notice into a Discord message"
+    )]
+    pub fn to_private_followup(&self, language: Language) -> CreateInteractionResponseFollowup {
+        let followup = CreateInteractionResponseFollowup::new().ephemeral(true);
+        let followup = match self.look(language).into_parts() {
+            Parts::Content(content) => followup.content(content),
+            Parts::Embed(embed) => followup.embed(*embed),
+        };
+        match self.buttons() {
+            [] => followup,
+            buttons => followup.components(button_rows(buttons, language)),
         }
     }
 
@@ -94,6 +118,15 @@ impl Notice {
                 ],
                 footer: None,
             },
+            Notice::UsageHint { hint } => {
+                let (headline, body) = hint.split_once('\n').unwrap_or((hint, ""));
+                Look::Embed {
+                    colour: ORANGE,
+                    headline: format!("✏️ {headline}"),
+                    body: vec![body.trim().to_string()],
+                    footer: None,
+                }
+            }
             Notice::Refusal { headline, details } => Look::Embed {
                 colour: ORANGE,
                 headline: format!("🚫 {}", write(headline)),
@@ -120,10 +153,16 @@ impl Notice {
             Notice::Information { buttons, .. } | Notice::Warning { buttons, .. } => buttons,
             Notice::Confirmation { .. }
             | Notice::UsageError { .. }
+            | Notice::UsageHint { .. }
             | Notice::Refusal { .. }
             | Notice::UnexpectedError { .. } => &[],
         }
     }
+}
+
+enum Parts {
+    Content(String),
+    Embed(Box<CreateEmbed>),
 }
 
 impl Look {
@@ -131,16 +170,14 @@ impl Look {
         clippy::disallowed_methods,
         reason = "the one place that turns a Notice into a Discord message"
     )]
-    fn to_message(&self) -> CreateMessage {
+    fn into_parts(self) -> Parts {
         match self {
             Look::Line {
                 headline,
                 small_text,
             } => {
-                let lines = [headline.clone()]
-                    .into_iter()
-                    .chain(small_text.lines().map(|line| format!("-# {line}")));
-                CreateMessage::new().content(joined(lines))
+                let small_lines = small_text.lines().map(|line| format!("-# {line}"));
+                Parts::Content(joined([headline].into_iter().chain(small_lines)))
             }
             Look::Embed {
                 colour,
@@ -148,16 +185,14 @@ impl Look {
                 body,
                 footer,
             } => {
-                let lines = [bold_sentence(headline)]
+                let lines = [bold_sentence(&headline)]
                     .into_iter()
-                    .chain(body.iter().filter(|line| !line.is_empty()).cloned());
-                let embed = CreateEmbed::new()
-                    .colour(*colour)
-                    .description(joined(lines));
-                CreateMessage::new().embed(match footer {
+                    .chain(body.into_iter().filter(|line| !line.is_empty()));
+                let embed = CreateEmbed::new().colour(colour).description(joined(lines));
+                Parts::Embed(Box::new(match footer {
                     Some(footer) => embed.footer(CreateEmbedFooter::new(footer)),
                     None => embed,
-                })
+                }))
             }
         }
     }

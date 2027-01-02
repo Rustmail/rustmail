@@ -1,34 +1,29 @@
 pub mod dictionary;
 pub mod handler;
+pub mod notice;
 pub mod types;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wording_tests;
 
 pub use dictionary::*;
 pub use handler::*;
+pub use notice::*;
 pub use types::*;
 
 pub mod common {
     use super::*;
-    use crate::{command_error, database_error, message_error, permission_error};
     use std::error::Error;
     use std::iter::successors;
 
-    pub fn permission_denied() -> ModmailError {
-        permission_error!(InsufficientPermissions)
-    }
-
     pub fn invalid_command() -> ModmailError {
-        command_error!(InvalidFormat)
+        ModmailError::Command(CommandError::InvalidFormat)
     }
 
     pub fn message_not_found(entity: &str) -> ModmailError {
-        message_error!(MessageNotFound, entity)
-    }
-
-    pub fn database_connection_failed() -> ModmailError {
-        database_error!(ConnectionFailed)
+        ModmailError::Message(MessageError::MessageNotFound(entity.to_string()))
     }
 
     pub fn missing_ticket_status(thread_id: &str) -> ModmailError {
@@ -37,12 +32,8 @@ pub mod common {
         )))
     }
 
-    pub fn ok_or_logged<Success>(result: ModmailResult<Success>) -> Option<Success> {
-        result.inspect_err(|error| eprintln!("{error}")).ok()
-    }
-
-    pub fn found_or_logged<Found>(result: ModmailResult<Option<Found>>) -> Option<Found> {
-        ok_or_logged(result).flatten()
+    pub fn database_connection_failed() -> ModmailError {
+        ModmailError::Database(DatabaseError::ConnectionFailed)
     }
 
     pub fn failed_to<Cause>(step: &str) -> impl FnOnce(Cause) -> ModmailError
@@ -67,6 +58,14 @@ pub mod common {
                 }
             },
         )
+    }
+
+    pub fn ok_or_logged<Success>(result: ModmailResult<Success>) -> Option<Success> {
+        result.inspect_err(|error| eprintln!("{error}")).ok()
+    }
+
+    pub fn found_or_logged<Found>(result: ModmailResult<Option<Found>>) -> Option<Found> {
+        ok_or_logged(result).flatten()
     }
 
     pub fn discord_error_code(error: &serenity::Error) -> Option<isize> {

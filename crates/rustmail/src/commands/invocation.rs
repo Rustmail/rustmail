@@ -1,8 +1,11 @@
+use crate::prelude::commands::*;
 use crate::prelude::config::*;
 use crate::prelude::errors::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use serenity::all::{ChannelId, CommandInteraction, Context, GuildId, Message, User, UserId};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub struct Invocation {
     ctx: Context,
@@ -13,6 +16,7 @@ enum Source {
     Slash {
         command: Box<CommandInteraction>,
         ephemeral: bool,
+        thinking: AtomicBool,
     },
     Text(Box<Message>),
 }
@@ -25,6 +29,7 @@ impl Invocation {
             source: Source::Slash {
                 command: Box::new(command),
                 ephemeral,
+                thinking: AtomicBool::new(true),
             },
         }
     }
@@ -89,11 +94,17 @@ impl Invocation {
 
     async fn post(&self, builder: MessageBuilder<'_>, record: bool) -> ModmailResult<Message> {
         match &self.source {
-            Source::Slash { command, ephemeral } => {
-                builder
+            Source::Slash {
+                command,
+                ephemeral,
+                thinking,
+            } => {
+                let sent = builder
                     .ephemeral(*ephemeral)
                     .send_interaction_followup(command, record)
-                    .await
+                    .await?;
+                thinking.store(false, Ordering::Relaxed);
+                Ok(sent)
             }
             Source::Text(message) => builder.to_channel(message.channel_id).send(record).await,
         }
@@ -137,22 +148,34 @@ impl Invocation {
     }
 
     pub async fn reply_error(&self, config: &Config, error: &ModmailError) {
-        let Some(error_handler) = &config.error_handler else {
-            eprintln!("Command error: {}", error);
-            return;
-        };
-
-        let _ = match &self.source {
-            Source::Slash { command, .. } => {
-                error_handler
-                    .reply_to_command_with_error(&self.ctx, command, error)
-                    .await
+        let notice = command_error_notice(error, &self.surface(config), config).await;
+        match &self.source {
+            Source::Slash {
+                command,
+                ephemeral,
+                thinking,
+            } => {
+                let shows_public_thinking = thinking.swap(false, Ordering::Relaxed) && !ephemeral;
+                if shows_public_thinking
+                    && let Err(error) = command.delete_response(&self.ctx.http).await
+                {
+                    eprintln!("Failed to make room for a private answer: {error}");
+                    return;
+                }
+                send_private_followup(&self.ctx.http, config, &command.token, &notice).await;
             }
             Source::Text(message) => {
-                error_handler
-                    .reply_to_msg_with_error(&self.ctx, message, error)
-                    .await
+                reply_to(&self.ctx.http, config, message, &notice).await;
             }
-        };
+        }
+    }
+
+    fn surface(&self, config: &Config) -> Surface {
+        match &self.source {
+            Source::Slash { .. } => Surface::Slash,
+            Source::Text(_) => Surface::Text {
+                prefix: config.command.prefix.clone(),
+            },
+        }
     }
 }
