@@ -1,5 +1,10 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
+
+static COMMAND: Argument = Argument::new("command", Text::CommandName, "close");
+
+pub static HELP: Usage = Usage::new("help", &[OptionalInExample(&COMMAND)]);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HelpArgs {

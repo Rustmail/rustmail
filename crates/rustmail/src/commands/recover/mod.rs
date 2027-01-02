@@ -6,6 +6,8 @@ use crate::prelude::modules::*;
 use serenity::all::CreateCommand;
 use std::collections::HashMap;
 
+static RECOVER: Usage = Usage::new("recover", &[]);
+
 pub struct RecoverCommand;
 
 impl Command for RecoverCommand {
@@ -17,6 +19,10 @@ impl Command for RecoverCommand {
 
     async fn doc(&self, config: &Config) -> String {
         get_translated_message(config, "help.recover", None, None, None, None).await
+    }
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![RECOVER.described(Text::RecoversMissedMessages)]
     }
 
     #[expect(

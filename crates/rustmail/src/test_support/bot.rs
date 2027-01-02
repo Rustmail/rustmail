@@ -20,6 +20,22 @@ pub struct Bot {
     pub maintenance_mode: Arc<AtomicBool>,
 }
 
+pub fn registry_without(disabled: &[String], maintenance_mode: Arc<AtomicBool>) -> CommandRegistry {
+    let (_, shutdown) = tokio::sync::watch::channel(false);
+    let services = CommandServices {
+        shutdown: Arc::new(shutdown),
+        pagination: PaginationStore::default(),
+        maintenance_mode,
+    };
+    let mut registry = CommandRegistry::with_disabled(disabled);
+    register_all(&mut registry, &services);
+    registry
+}
+
+pub fn every_command() -> CommandRegistry {
+    registry_without(&[], Arc::default())
+}
+
 impl Bot {
     pub async fn start() -> Self {
         let discord = FakeDiscord::start().await;
@@ -41,15 +57,7 @@ impl Bot {
     }
 
     fn every_command(&self) -> Arc<CommandRegistry> {
-        let (_, shutdown) = tokio::sync::watch::channel(false);
-        let services = CommandServices {
-            shutdown: Arc::new(shutdown),
-            pagination: PaginationStore::default(),
-            maintenance_mode: self.maintenance_mode.clone(),
-        };
-        let mut registry = CommandRegistry::with_disabled(&[]);
-        register_all(&mut registry, &services);
-        Arc::new(registry)
+        Arc::new(registry_without(&[], self.maintenance_mode.clone()))
     }
 
     pub async fn send(&self, interaction: Interaction) {

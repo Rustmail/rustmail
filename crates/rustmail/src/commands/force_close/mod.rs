@@ -5,6 +5,8 @@ use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
 use serenity::all::CreateCommand;
 
+static FORCE_CLOSE: Usage = Usage::new("force_close", &[]);
+
 pub struct ForceCloseCommand;
 
 impl Command for ForceCloseCommand {
@@ -20,6 +22,10 @@ impl Command for ForceCloseCommand {
 
     async fn doc(&self, config: &Config) -> String {
         get_translated_message(config, "help.force_close", None, None, None, None).await
+    }
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![FORCE_CLOSE.described(Text::DeletesALeftoverChannel)]
     }
 
     #[expect(

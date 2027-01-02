@@ -5,6 +5,8 @@ use crate::prelude::i18n::*;
 use serenity::all::CreateCommand;
 use std::collections::HashMap;
 
+static ID: Usage = Usage::new("id", &[]);
+
 pub struct IdCommand;
 
 impl Command for IdCommand {
@@ -16,6 +18,10 @@ impl Command for IdCommand {
 
     async fn doc(&self, config: &Config) -> String {
         get_translated_message(config, "help.id", None, None, None, None).await
+    }
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![ID.described(Text::ShowsTheUserId)]
     }
 
     #[expect(

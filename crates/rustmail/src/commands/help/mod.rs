@@ -20,6 +20,10 @@ impl Command for HelpCommand {
         "help"
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![HELP.described(Text::ExplainsCommands)]
+    }
+
     async fn doc(&self, config: &Config) -> String {
         get_translated_message(config, "help.help", None, None, None, None).await
     }

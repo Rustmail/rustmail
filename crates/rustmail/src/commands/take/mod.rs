@@ -5,6 +5,8 @@ use crate::prelude::i18n::*;
 use serenity::all::CreateCommand;
 use std::collections::HashMap;
 
+static TAKE: Usage = Usage::new("take", &[]);
+
 pub struct TakeCommand;
 
 impl Command for TakeCommand {
@@ -16,6 +18,10 @@ impl Command for TakeCommand {
 
     async fn doc(&self, config: &Config) -> String {
         get_translated_message(config, "help.take", None, None, None, None).await
+    }
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![TAKE.described(Text::TakesThisTicket)]
     }
 
     #[expect(

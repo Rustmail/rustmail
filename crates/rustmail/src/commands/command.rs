@@ -52,9 +52,7 @@ pub trait Command: Send + Sync + 'static {
 
     fn doc(&self, config: &Config) -> impl Future<Output = String> + Send;
 
-    fn usages(&self) -> Vec<DescribedUsage> {
-        Vec::new()
-    }
+    fn usages(&self) -> Vec<DescribedUsage>;
 
     fn slash_definitions(
         &self,

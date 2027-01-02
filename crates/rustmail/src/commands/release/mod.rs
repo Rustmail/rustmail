@@ -5,6 +5,8 @@ use crate::prelude::i18n::*;
 use serenity::all::CreateCommand;
 use std::collections::HashMap;
 
+static RELEASE: Usage = Usage::new("release", &[]);
+
 pub struct ReleaseCommand;
 
 impl Command for ReleaseCommand {
@@ -16,6 +18,10 @@ impl Command for ReleaseCommand {
 
     async fn doc(&self, config: &Config) -> String {
         get_translated_message(config, "help.release", None, None, None, None).await
+    }
+
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![RELEASE.described(Text::ReleasesThisTicket)]
     }
 
     #[expect(
