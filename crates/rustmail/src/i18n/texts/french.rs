@@ -337,6 +337,14 @@ pub fn write(text: &Text) -> String {
             format!("Votre message n'a pas été envoyé : un fichier dépasse {max_megabytes} Mo.")
         }
         Text::SendASmallerFile => "Envoyez un fichier plus petit, ou un lien.".to_string(),
+        Text::MessageNotSentWithoutTextOrFile => {
+            "Votre message n'a pas été envoyé : il n'a ni texte ni fichier.".to_string()
+        }
+        Text::WriteWordsInstead => {
+            "Écrivez plutôt un texte. Les autocollants, les sondages et les messages \
+             transférés ne sont pas transmis."
+                .to_string()
+        }
         Text::OnlyMembersCanOpenATicket => {
             "Seuls les membres du serveur peuvent ouvrir un ticket.".to_string()
         }

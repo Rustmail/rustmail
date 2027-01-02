@@ -8,6 +8,7 @@ pub enum Undelivered {
     UnderMaintenance,
     OutsideTheCommunity,
     FileTooLarge { max_megabytes: u32 },
+    NeitherTextNorFile,
     Failed(ModmailError),
 }
 
@@ -33,6 +34,10 @@ impl Undelivered {
                     max_megabytes: *max_megabytes,
                 },
                 details: vec![Text::SendASmallerFile],
+            },
+            Self::NeitherTextNorFile => Notice::Refusal {
+                headline: Text::MessageNotSentWithoutTextOrFile,
+                details: vec![Text::WriteWordsInstead],
             },
             Self::Failed(error) => unexpected_error(
                 error,

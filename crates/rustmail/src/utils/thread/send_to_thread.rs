@@ -7,7 +7,7 @@ use crate::types::TicketAuthor;
 use chrono::Utc;
 use futures::future::join_all;
 use reqwest::redirect::Policy;
-use serenity::all::{ChannelId, Context, CreateAttachment, GuildId, Message, UserId};
+use serenity::all::{ChannelId, Context, CreateAttachment, GuildId, Message, MessageType, UserId};
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -104,7 +104,14 @@ pub fn refuse_what_cannot_be_forwarded(msg: &Message) -> Result<(), Undelivered>
             max_megabytes: MAX_FILE_MEGABYTES,
         });
     }
+    if msg.content.trim().is_empty() && msg.attachments.is_empty() {
+        return Err(Undelivered::NeitherTextNorFile);
+    }
     Ok(())
+}
+
+pub fn is_written_by_a_user(msg: &Message) -> bool {
+    !msg.author.bot && matches!(msg.kind, MessageType::Regular | MessageType::InlineReply)
 }
 
 pub async fn send_to_thread(

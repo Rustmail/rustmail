@@ -39,7 +39,7 @@ impl GuildMessagesHandler {
     }
 
     async fn receive_dm(&self, ctx: &Context, msg: &Message) -> Result<(), Undelivered> {
-        if msg.author.bot {
+        if !is_written_by_a_user(msg) {
             return Ok(());
         }
         if self.maintenance_mode.load(Ordering::Relaxed) {
@@ -517,6 +517,40 @@ mod tests {
                 "**🚫 Your message did not reach the team.**\nOnly members of the server can open a ticket."
             ]
         );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_a_message_without_text_or_file_was_not_sent() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let sticker = json!({ "id": unique_id().to_string(), "name": "wave", "format_type": 1 });
+
+        bot.receive_dm_with(user_id, json!({ "sticker_items": [sticker] }))
+            .await;
+
+        assert!(bot.discord.written_messages_in(ticket).is_empty());
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [
+                "**🚫 Your message was not sent: it has no text and no file.**\nWrite some text instead. Stickers, polls and forwarded messages are not passed on."
+            ]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn pinning_a_message_opens_no_ticket_and_gets_no_answer() {
+        const PINNED_A_MESSAGE: u8 = 6;
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm_with(user_id, json!({ "type": PINNED_A_MESSAGE }))
+            .await;
+
+        assert!(bot.discord.channels_in(bot.inbox).is_empty());
+        assert!(bot.texts_sent_to(user_id).is_empty());
         bot.db.cleanup().await;
     }
 

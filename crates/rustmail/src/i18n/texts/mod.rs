@@ -297,6 +297,8 @@ pub enum Text {
         max_megabytes: u32,
     },
     SendASmallerFile,
+    MessageNotSentWithoutTextOrFile,
+    WriteWordsInstead,
     OnlyMembersCanOpenATicket,
     TakesThisTicket,
     ReleasesThisTicket,

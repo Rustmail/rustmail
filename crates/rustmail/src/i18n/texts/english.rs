@@ -310,6 +310,13 @@ pub fn write(text: &Text) -> String {
             format!("Your message was not sent: a file is over {max_megabytes} MB.")
         }
         Text::SendASmallerFile => "Send a smaller file, or a link to it.".to_string(),
+        Text::MessageNotSentWithoutTextOrFile => {
+            "Your message was not sent: it has no text and no file.".to_string()
+        }
+        Text::WriteWordsInstead => {
+            "Write some text instead. Stickers, polls and forwarded messages are not passed on."
+                .to_string()
+        }
         Text::OnlyMembersCanOpenATicket => {
             "Only members of the server can open a ticket.".to_string()
         }
