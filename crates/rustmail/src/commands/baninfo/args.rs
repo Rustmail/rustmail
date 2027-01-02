@@ -20,12 +20,8 @@ pub fn parse_baninfo_slash(options: &SlashOptions) -> ModmailResult<BaninfoArgs>
 }
 
 fn query(raw: &str) -> ModmailResult<BaninfoArgs> {
-    let query = raw.trim();
-    if query.is_empty() {
-        return Err(BANINFO.missing(&QUERY));
-    }
     Ok(BaninfoArgs {
-        query: query.to_string(),
+        query: BANINFO.given(raw, &QUERY)?,
     })
 }
 

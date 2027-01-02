@@ -14,19 +14,17 @@ pub enum DeleteArgs {
 }
 
 pub fn parse_delete_text(args: &str) -> ModmailResult<DeleteArgs> {
-    if args.is_empty() {
-        return Err(DELETE.missing(&NUMBER));
-    }
-    match args.parse::<i64>() {
+    let typed = DELETE.given(args, &NUMBER)?;
+    match typed.parse::<i64>() {
         Ok(number) if number > 0 => Ok(DeleteArgs::Number(number)),
-        _ => Err(invalid_number(args)),
+        _ => Err(invalid_number(typed)),
     }
 }
 
 pub fn parse_delete_slash(options: &SlashOptions) -> ModmailResult<DeleteArgs> {
     if let Some(value) = options.number("message_id") {
         if value.fract() != 0.0 || value < 1.0 {
-            return Err(invalid_number(&value.to_string()));
+            return Err(invalid_number(value.to_string()));
         }
         return Ok(DeleteArgs::Number(value as i64));
     }
@@ -36,8 +34,7 @@ pub fn parse_delete_slash(options: &SlashOptions) -> ModmailResult<DeleteArgs> {
     }
 }
 
-fn invalid_number(typed: &str) -> ModmailError {
-    let typed = typed.to_string();
+fn invalid_number(typed: String) -> ModmailError {
     DELETE.wrong(&NUMBER, Text::NotAValidNumber { typed })
 }
 

@@ -25,13 +25,8 @@ pub enum PresenceMode {
 }
 
 pub fn parse_status_text(args: &str) -> ModmailResult<PresenceMode> {
-    if args.is_empty() {
-        return Err(STATUS.missing(&MODE));
-    }
-    PresenceMode::from_str(args).map_err(|_| {
-        let typed = args.to_string();
-        STATUS.wrong(&MODE, Text::NotAStatus { typed })
-    })
+    let typed = STATUS.given(args, &MODE)?;
+    PresenceMode::from_str(&typed).map_err(|_| STATUS.wrong(&MODE, Text::NotAStatus { typed }))
 }
 
 pub fn parse_status_slash(options: &SlashOptions) -> ModmailResult<PresenceMode> {

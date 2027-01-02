@@ -24,7 +24,7 @@ impl Command for AddStaffCommand {
     }
 
     fn usages(&self) -> Vec<DescribedUsage> {
-        vec![ADD_STAFF.described(Text::GivesAccess)]
+        vec![ADDMOD.described(Text::GivesAccess)]
     }
 
     async fn slash_definitions(&self, config: &Config) -> Vec<CreateCommand> {
@@ -40,11 +40,11 @@ impl Command for AddStaffCommand {
     }
 
     fn parse_text(&self, args: &str) -> ModmailResult<StaffTarget> {
-        parse_staff_target_text(args, &ADD_STAFF)
+        parse_staff_target_text(args, &ADDMOD)
     }
 
     fn parse_slash(&self, options: &SlashOptions) -> ModmailResult<StaffTarget> {
-        parse_staff_target_slash(options, &ADD_STAFF)
+        parse_staff_target_slash(options, &ADDMOD)
     }
 
     async fn run(
@@ -71,7 +71,7 @@ impl Command for RemoveStaffCommand {
     }
 
     fn usages(&self) -> Vec<DescribedUsage> {
-        vec![REMOVE_STAFF.described(Text::TakesAccessAway)]
+        vec![DELMOD.described(Text::TakesAccessAway)]
     }
 
     async fn slash_definitions(&self, config: &Config) -> Vec<CreateCommand> {
@@ -88,11 +88,11 @@ impl Command for RemoveStaffCommand {
     }
 
     fn parse_text(&self, args: &str) -> ModmailResult<StaffTarget> {
-        parse_staff_target_text(args, &REMOVE_STAFF)
+        parse_staff_target_text(args, &DELMOD)
     }
 
     fn parse_slash(&self, options: &SlashOptions) -> ModmailResult<StaffTarget> {
-        parse_staff_target_slash(options, &REMOVE_STAFF)
+        parse_staff_target_slash(options, &DELMOD)
     }
 
     async fn run(

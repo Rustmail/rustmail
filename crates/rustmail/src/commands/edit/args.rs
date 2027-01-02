@@ -30,20 +30,13 @@ pub fn parse_edit_slash(options: &SlashOptions) -> ModmailResult<EditArgs> {
 }
 
 fn edit_args(number: Option<i64>, raw_number: &str, content: &str) -> ModmailResult<EditArgs> {
-    if raw_number.is_empty() {
-        return Err(EDIT.missing(&NUMBER));
-    }
-    let number = number.filter(|&number| number > 0).ok_or_else(|| {
-        let typed = raw_number.to_string();
-        EDIT.wrong(&NUMBER, Text::NotAValidNumber { typed })
-    })?;
-    let content = content.trim();
-    if content.is_empty() {
-        return Err(EDIT.missing(&CONTENT));
-    }
+    let typed = EDIT.given(raw_number, &NUMBER)?;
+    let number = number
+        .filter(|&number| number > 0)
+        .ok_or_else(|| EDIT.wrong(&NUMBER, Text::NotAValidNumber { typed }))?;
     Ok(EditArgs {
         number,
-        content: content.to_string(),
+        content: EDIT.given(content, &CONTENT)?,
     })
 }
 

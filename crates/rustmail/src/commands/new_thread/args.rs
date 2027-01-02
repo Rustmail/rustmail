@@ -9,13 +9,8 @@ static USER: Argument = Argument::new("user_id", Text::UserIdOrMention, EXAMPLE_
 pub static NEW_THREAD: Usage = Usage::new("new_thread", &[Required(&USER)]);
 
 pub fn parse_new_thread_text(args: &str) -> ModmailResult<UserId> {
-    if args.is_empty() {
-        return Err(NEW_THREAD.missing(&USER));
-    }
-    parse_user_id(args).ok_or_else(|| {
-        let typed = args.to_string();
-        NEW_THREAD.wrong(&USER, Text::NotAUserId { typed })
-    })
+    let typed = NEW_THREAD.given(args, &USER)?;
+    parse_user_id(&typed).ok_or_else(|| NEW_THREAD.wrong(&USER, Text::NotAUserId { typed }))
 }
 
 pub fn parse_new_thread_slash(options: &SlashOptions) -> ModmailResult<UserId> {
