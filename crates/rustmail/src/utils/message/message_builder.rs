@@ -434,13 +434,9 @@ impl<'a> MessageBuilder<'a> {
 
         let message = match target {
             MessageTarget::Channel(channel_id) => {
-                let db_thread_id =
-                    match get_thread_by_channel_id(&channel_id.to_string(), pool).await {
-                        Some(thread) => Some(thread.id.clone()),
-                        None => None,
-                    };
-
-                thread_id = db_thread_id;
+                thread_id =
+                    found_or_logged(get_thread_by_channel_id(&channel_id.to_string(), pool).await)
+                        .map(|thread| thread.id);
 
                 let message = match channel_id.send_message(&self.ctx.http, message).await {
                     Ok(message) => message,
@@ -640,10 +636,11 @@ impl<'a> MessageBuilder<'a> {
             .map_err(ModmailError::from)?;
 
         if to_be_recorded {
-            let thread_id = get_thread_by_channel_id(&command.channel_id.to_string(), pool)
-                .await
-                .map(|t| t.id)
-                .unwrap_or_default();
+            let thread_id = found_or_logged(
+                get_thread_by_channel_id(&command.channel_id.to_string(), pool).await,
+            )
+            .map(|t| t.id)
+            .unwrap_or_default();
 
             let _ = insert_staff_message(
                 self.ctx,

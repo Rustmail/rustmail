@@ -11,10 +11,7 @@ pub use types::*;
 
 pub mod common {
     use super::*;
-    use crate::{
-        command_error, database_error, message_error, permission_error, thread_error,
-        validation_error,
-    };
+    use crate::{command_error, database_error, message_error, permission_error, validation_error};
     use std::error::Error;
     use std::iter::successors;
 
@@ -24,10 +21,6 @@ pub mod common {
 
     pub fn invalid_command() -> ModmailError {
         command_error!(InvalidFormat)
-    }
-
-    pub fn thread_not_found() -> ModmailError {
-        thread_error!(ThreadNotFound)
     }
 
     pub fn message_not_found(entity: &str) -> ModmailError {
@@ -40,6 +33,30 @@ pub mod common {
 
     pub fn validation_failed(reason: &str) -> ModmailError {
         validation_error!(InvalidInput, reason)
+    }
+
+    pub fn missing_ticket_status(thread_id: &str) -> ModmailError {
+        ModmailError::Database(DatabaseError::NotFound(format!(
+            "status of ticket {thread_id}"
+        )))
+    }
+
+    pub fn ok_or_logged<Success>(result: ModmailResult<Success>) -> Option<Success> {
+        result.inspect_err(|error| eprintln!("{error}")).ok()
+    }
+
+    pub fn found_or_logged<Found>(result: ModmailResult<Option<Found>>) -> Option<Found> {
+        ok_or_logged(result).flatten()
+    }
+
+    pub fn failed_to<Cause>(step: &str) -> impl FnOnce(Cause) -> ModmailError
+    where
+        Cause: Into<Box<dyn Error + Send + Sync>>,
+    {
+        move |cause| {
+            let cause = with_its_causes(cause.into().as_ref());
+            ModmailError::Generic(format!("Failed to {step}: {cause}"))
+        }
     }
 
     pub fn with_its_causes(error: &(dyn Error + 'static)) -> String {

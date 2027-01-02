@@ -148,20 +148,18 @@ pub async fn send_to_thread(
 
     let attachments = download_incoming_media(msg).await;
 
-    let thread_id = match get_thread_id_by_user_id(msg.author.id, pool).await {
-        Some(thread_id) => thread_id,
-        None => {
-            eprintln!("Failed to get thread ID");
-            return Err(ModmailError::Thread(ThreadError::ThreadNotFound));
-        }
-    };
+    let thread_id = get_thread_id_by_user_id(msg.author.id, pool)
+        .await
+        .ok_or_else(|| {
+            ModmailError::Database(DatabaseError::NotFound(format!(
+                "open ticket of user {}",
+                msg.author.id
+            )))
+        })?;
 
-    let mut ticket_status = match get_thread_status(&thread_id.clone(), pool).await {
-        Some(status) => status,
-        None => {
-            return Err(validation_failed("Failed to get thread status"));
-        }
-    };
+    let mut ticket_status = get_thread_status(&thread_id, pool)
+        .await?
+        .ok_or_else(|| missing_ticket_status(&thread_id))?;
 
     ticket_status.last_message_by = TicketAuthor::User;
     ticket_status.last_message_at = Utc::now().timestamp();

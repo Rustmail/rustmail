@@ -110,10 +110,7 @@ async fn cancel_scheduled_closure(
     config: &Config,
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
-    let existed = delete_scheduled_closure(&thread.id, pool)
-        .await
-        .unwrap_or(false);
-    if !existed {
+    if !delete_scheduled_closure(&thread.id, pool).await? {
         return Err(ModmailError::Command(
             CommandError::NoSchedulableClosureToCancel,
         ));
@@ -133,7 +130,7 @@ async fn schedule_closure(
     config: &Config,
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
-    if let Some(remaining) = remaining_scheduled_seconds(&thread.id, pool).await {
+    if let Some(remaining) = remaining_scheduled_seconds(&thread.id, pool).await? {
         let mut params = HashMap::new();
         params.insert("old_time".to_string(), format_duration(remaining as u64));
         let _ = invocation
@@ -183,7 +180,7 @@ async fn close_now(
     config: &Config,
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
-    if let Some(remaining) = remaining_scheduled_seconds(&thread.id, pool).await {
+    if let Some(remaining) = remaining_scheduled_seconds(&thread.id, pool).await? {
         return Err(ModmailError::Command(
             CommandError::ClosureAlreadyScheduled(remaining),
         ));
@@ -222,7 +219,7 @@ async fn close_now(
         pool,
     )
     .await?;
-    let _ = delete_scheduled_closure(&thread.id, pool).await;
+    ok_or_logged(delete_scheduled_closure(&thread.id, pool).await);
 
     log_ticket_closed(thread, invocation, config).await;
 
@@ -230,10 +227,14 @@ async fn close_now(
     Ok(())
 }
 
-async fn remaining_scheduled_seconds(thread_id: &str, pool: &SqlitePool) -> Option<i64> {
-    let existing = get_scheduled_closure(thread_id, pool).await.ok()??;
-    let remaining = existing.close_at - Utc::now().timestamp();
-    (remaining > 0).then_some(remaining)
+async fn remaining_scheduled_seconds(
+    thread_id: &str,
+    pool: &SqlitePool,
+) -> ModmailResult<Option<i64>> {
+    let scheduled = get_scheduled_closure(thread_id, pool).await?;
+    Ok(scheduled
+        .map(|closure| closure.close_at - Utc::now().timestamp())
+        .filter(|remaining| *remaining > 0))
 }
 
 async fn log_ticket_closed(thread: &Thread, invocation: &Invocation, config: &Config) {

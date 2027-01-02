@@ -1,6 +1,7 @@
 use crate::handlers::audit_log::send_audit_log;
 use crate::prelude::config::*;
 use crate::prelude::db::*;
+use crate::prelude::errors::*;
 use crate::prelude::features::*;
 use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
@@ -57,8 +58,7 @@ async fn manage_creating_ticket_via_opening_thread(
     };
 
     if let Some(pool) = &config.db_pool
-        && get_thread_by_channel_id(&channel_id_inner.to_string(), pool)
-            .await
+        && found_or_logged(get_thread_by_channel_id(&channel_id_inner.to_string(), pool).await)
             .is_some()
     {
         return;

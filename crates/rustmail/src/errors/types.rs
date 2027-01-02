@@ -100,7 +100,6 @@ pub enum CommandError {
 
 #[derive(Debug, Clone)]
 pub enum ThreadError {
-    ThreadNotFound,
     UserNotInTheServer(String),
     UserStillInServer,
     NotAThreadChannel,
@@ -254,7 +253,6 @@ impl fmt::Display for CommandError {
 impl fmt::Display for ThreadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ThreadError::ThreadNotFound => write!(f, "Thread not found"),
             ThreadError::UserNotInTheServer(_) => write!(f, "User has left the server"),
             ThreadError::UserStillInServer => write!(
                 f,

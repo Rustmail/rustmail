@@ -1,5 +1,6 @@
 use crate::prelude::config::*;
 use crate::prelude::db::*;
+use crate::prelude::errors::*;
 use serenity::all::{ChannelId, Context, EventHandler, TypingStartEvent, UserId};
 use serenity::async_trait;
 use sqlx::SqlitePool;
@@ -21,7 +22,8 @@ impl TypingProxyHandler {
 }
 
 async fn handle_user_typing(ctx: &Context, event: &TypingStartEvent, pool: &SqlitePool) {
-    if let Some(channel_id_str) = get_thread_channel_by_user_id(event.user_id, pool).await
+    if let Some(channel_id_str) =
+        found_or_logged(get_thread_channel_by_user_id(event.user_id, pool).await)
         && let Ok(channel_id_num) = channel_id_str.parse::<u64>()
     {
         let channel_id = ChannelId::new(channel_id_num);

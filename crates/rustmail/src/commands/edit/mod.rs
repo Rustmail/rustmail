@@ -80,8 +80,8 @@ impl Command for EditCommand {
         let staff = invocation.user();
         let ticket = current_ticket(invocation, pool).await?;
 
-        let ids = get_message_ids_by_number(args.number, staff.id, &ticket.id, pool)
-            .await
+        let ids = get_message_ids_by_number(args.number, &ticket.id, pool)
+            .await?
             .ok_or_else(|| message_not_found(&args.number.to_string()))?;
         let inbox_message_id = ids
             .inbox_message_id

@@ -63,29 +63,22 @@ pub async fn insert_staff_message(
 
 pub async fn get_message_ids_by_number(
     message_number: i64,
-    _user_id: UserId,
     thread_id: &str,
     pool: &SqlitePool,
-) -> Option<MessageIds> {
-    let result = sqlx::query!(
+) -> ModmailResult<Option<MessageIds>> {
+    let row = sqlx::query!(
         "SELECT dm_message_id, inbox_message_id FROM thread_messages WHERE message_number = ? AND thread_id = ?",
         message_number,
         thread_id
     )
     .fetch_optional(pool)
-    .await;
+    .await
+    .map_err(failed_to("find a staff reply by its number"))?;
 
-    match result {
-        Ok(Some(row)) => Some(MessageIds {
-            dm_message_id: row.dm_message_id,
-            inbox_message_id: row.inbox_message_id,
-        }),
-        Ok(None) => None,
-        Err(e) => {
-            eprintln!("Database error getting message IDs: {:?}", e);
-            None
-        }
-    }
+    Ok(row.map(|row| MessageIds {
+        dm_message_id: row.dm_message_id,
+        inbox_message_id: row.inbox_message_id,
+    }))
 }
 
 pub async fn update_message_content(

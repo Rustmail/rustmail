@@ -323,7 +323,6 @@ impl DictionaryManager {
                 }
             },
             ModmailError::Thread(thread_err) => match thread_err {
-                ThreadError::ThreadNotFound => ("thread.not_found".to_string(), None),
                 ThreadError::UserStillInServer => ("thread.user_still_in_server".to_string(), None),
                 ThreadError::NotAThreadChannel => ("thread.not_a_thread_channel".to_string(), None),
                 ThreadError::CategoryNotFound => ("thread.category_not_found".to_string(), None),

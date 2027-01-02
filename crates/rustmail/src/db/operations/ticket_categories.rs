@@ -12,10 +12,7 @@ pub async fn get_category_settings(pool: &SqlitePool) -> ModmailResult<TicketCat
     )
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch category settings: {e:?}");
-        validation_failed("Failed to fetch category settings")
-    })?;
+    .map_err(failed_to("fetch category settings"))?;
 
     Ok(match row {
         Some(row) => TicketCategorySettings {
@@ -47,10 +44,7 @@ pub async fn update_category_settings(
     .bind(selection_timeout_s)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to update category settings: {e:?}");
-        validation_failed("Failed to update category settings")
-    })?;
+    .map_err(failed_to("update category settings"))?;
 
     Ok(())
 }
@@ -80,10 +74,7 @@ pub async fn list_all_categories(pool: &SqlitePool) -> ModmailResult<Vec<TicketC
     )
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to list categories: {e:?}");
-        validation_failed("Failed to list categories")
-    })?;
+    .map_err(failed_to("list categories"))?;
 
     Ok(rows.into_iter().map(row_to_category).collect())
 }
@@ -100,10 +91,7 @@ pub async fn list_enabled_categories(pool: &SqlitePool) -> ModmailResult<Vec<Tic
     )
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to list enabled categories: {e:?}");
-        validation_failed("Failed to list enabled categories")
-    })?;
+    .map_err(failed_to("list enabled categories"))?;
 
     Ok(rows.into_iter().map(row_to_category).collect())
 }
@@ -112,10 +100,7 @@ pub async fn count_enabled_categories(pool: &SqlitePool) -> ModmailResult<i64> {
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ticket_categories WHERE enabled = 1")
         .fetch_one(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to count enabled categories: {e:?}");
-            validation_failed("Failed to count enabled categories")
-        })?;
+        .map_err(failed_to("count enabled categories"))?;
     Ok(count)
 }
 
@@ -134,10 +119,7 @@ pub async fn get_category_by_id(
     .bind(id)
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch category: {e:?}");
-        validation_failed("Failed to fetch category")
-    })?;
+    .map_err(failed_to("fetch category"))?;
 
     Ok(row.map(row_to_category))
 }
@@ -158,10 +140,7 @@ pub async fn get_category_by_name(
     .bind(name)
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch category by name: {e:?}");
-        validation_failed("Failed to fetch category by name")
-    })?;
+    .map_err(failed_to("fetch category by name"))?;
 
     Ok(row.map(row_to_category))
 }
@@ -180,10 +159,7 @@ pub async fn create_category(
         sqlx::query_scalar("SELECT MAX(position) FROM ticket_categories")
             .fetch_one(pool)
             .await
-            .map_err(|e| {
-                eprintln!("Failed to compute category position: {e:?}");
-                validation_failed("Failed to compute category position")
-            })?;
+            .map_err(failed_to("compute category position"))?;
     let position = max_position.unwrap_or(-1) + 1;
 
     sqlx::query(
@@ -203,10 +179,7 @@ pub async fn create_category(
     .bind(now)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to create category: {e:?}");
-        validation_failed("Failed to create category")
-    })?;
+    .map_err(failed_to("create category"))?;
 
     Ok(TicketCategory {
         id,
@@ -237,7 +210,7 @@ pub async fn update_category(
 ) -> ModmailResult<()> {
     let existing = get_category_by_id(id, pool)
         .await?
-        .ok_or_else(|| validation_failed("Category not found"))?;
+        .ok_or_else(|| ModmailError::Database(DatabaseError::NotFound(format!("category {id}"))))?;
 
     let new_name = name.unwrap_or(&existing.name);
     let new_description = match description {
@@ -271,10 +244,7 @@ pub async fn update_category(
     .bind(id)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to update category: {e:?}");
-        validation_failed("Failed to update category")
-    })?;
+    .map_err(failed_to("update category"))?;
 
     Ok(())
 }
@@ -284,19 +254,13 @@ pub async fn delete_category(id: &str, pool: &SqlitePool) -> ModmailResult<bool>
         .bind(id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to delete category roles: {e:?}");
-            validation_failed("Failed to delete category roles")
-        })?;
+        .map_err(failed_to("delete category roles"))?;
 
     let res = sqlx::query("DELETE FROM ticket_categories WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to delete category: {e:?}");
-            validation_failed("Failed to delete category")
-        })?;
+        .map_err(failed_to("delete category"))?;
 
     Ok(res.rows_affected() > 0)
 }
@@ -311,10 +275,7 @@ pub async fn list_category_role_ids(
     .bind(category_id)
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to list category roles: {e:?}");
-        validation_failed("Failed to list category roles")
-    })?;
+    .map_err(failed_to("list category roles"))?;
 
     Ok(rows)
 }
@@ -337,10 +298,7 @@ pub async fn add_category_role(
     .bind(now)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to add category role: {e:?}");
-        validation_failed("Failed to add category role")
-    })?;
+    .map_err(failed_to("add category role"))?;
 
     Ok(res.rows_affected() > 0)
 }
@@ -356,10 +314,7 @@ pub async fn remove_category_role(
             .bind(role_id)
             .execute(pool)
             .await
-            .map_err(|e| {
-                eprintln!("Failed to remove category role: {e:?}");
-                validation_failed("Failed to remove category role")
-            })?;
+            .map_err(failed_to("remove category role"))?;
 
     Ok(res.rows_affected() > 0)
 }
@@ -369,10 +324,7 @@ pub async fn clear_category_roles(category_id: &str, pool: &SqlitePool) -> Modma
         .bind(category_id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to clear category roles: {e:?}");
-            validation_failed("Failed to clear category roles")
-        })?;
+        .map_err(failed_to("clear category roles"))?;
 
     Ok(res.rows_affected())
 }
@@ -382,19 +334,13 @@ pub async fn set_category_roles(
     role_ids: &[String],
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
-    let mut tx = pool.begin().await.map_err(|e| {
-        eprintln!("Failed to begin transaction: {e:?}");
-        validation_failed("Failed to begin transaction")
-    })?;
+    let mut tx = pool.begin().await.map_err(failed_to("begin transaction"))?;
 
     sqlx::query("DELETE FROM ticket_category_roles WHERE category_id = ?")
         .bind(category_id)
         .execute(&mut *tx)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to clear category roles in tx: {e:?}");
-            validation_failed("Failed to clear category roles")
-        })?;
+        .map_err(failed_to("clear category roles"))?;
 
     let now = Utc::now().timestamp();
     for role_id in role_ids {
@@ -410,16 +356,12 @@ pub async fn set_category_roles(
         .bind(now)
         .execute(&mut *tx)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to insert category role in tx: {e:?}");
-            validation_failed("Failed to insert category role")
-        })?;
+        .map_err(failed_to("insert category role"))?;
     }
 
-    tx.commit().await.map_err(|e| {
-        eprintln!("Failed to commit category roles tx: {e:?}");
-        validation_failed("Failed to commit category roles")
-    })?;
+    tx.commit()
+        .await
+        .map_err(failed_to("commit category roles"))?;
 
     Ok(())
 }
@@ -434,10 +376,7 @@ pub async fn set_thread_category(
         .bind(thread_id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to set thread category: {e:?}");
-            validation_failed("Failed to set thread category")
-        })?;
+        .map_err(failed_to("set thread category"))?;
     Ok(())
 }
 
@@ -450,8 +389,8 @@ pub async fn upsert_pending_selection(
     queued_msg_ids: &[String],
     pool: &SqlitePool,
 ) -> ModmailResult<()> {
-    let queued_json = serde_json::to_string(queued_msg_ids)
-        .map_err(|_| validation_failed("Failed to serialize queued messages"))?;
+    let queued_json =
+        serde_json::to_string(queued_msg_ids).map_err(failed_to("serialize queued messages"))?;
 
     sqlx::query(
         r#"
@@ -474,10 +413,7 @@ pub async fn upsert_pending_selection(
     .bind(&queued_json)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to upsert pending selection: {e:?}");
-        validation_failed("Failed to upsert pending selection")
-    })?;
+    .map_err(failed_to("upsert pending selection"))?;
 
     Ok(())
 }
@@ -510,10 +446,7 @@ pub async fn get_pending_selection(
     .bind(user_id)
     .fetch_optional(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to fetch pending selection: {e:?}");
-        validation_failed("Failed to fetch pending selection")
-    })?;
+    .map_err(failed_to("fetch pending selection"))?;
 
     Ok(row.map(row_to_pending))
 }
@@ -529,16 +462,13 @@ pub async fn append_queued_message(
         }
         pending.queued_msg_ids.push(message_id.to_string());
         let queued_json = serde_json::to_string(&pending.queued_msg_ids)
-            .map_err(|_| validation_failed("Failed to serialize queued messages"))?;
+            .map_err(failed_to("serialize queued messages"))?;
         sqlx::query("UPDATE pending_category_selections SET queued_msg_ids = ? WHERE user_id = ?")
             .bind(&queued_json)
             .bind(user_id)
             .execute(pool)
             .await
-            .map_err(|e| {
-                eprintln!("Failed to append queued message: {e:?}");
-                validation_failed("Failed to append queued message")
-            })?;
+            .map_err(failed_to("append queued message"))?;
     }
     Ok(())
 }
@@ -548,10 +478,7 @@ pub async fn delete_pending_selection(user_id: i64, pool: &SqlitePool) -> Modmai
         .bind(user_id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            eprintln!("Failed to delete pending selection: {e:?}");
-            validation_failed("Failed to delete pending selection")
-        })?;
+        .map_err(failed_to("delete pending selection"))?;
     Ok(res.rows_affected() > 0)
 }
 
@@ -566,10 +493,7 @@ pub async fn list_all_pending_selections(
     )
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to list pending selections: {e:?}");
-        validation_failed("Failed to list pending selections")
-    })?;
+    .map_err(failed_to("list pending selections"))?;
 
     Ok(rows.into_iter().map(row_to_pending).collect())
 }

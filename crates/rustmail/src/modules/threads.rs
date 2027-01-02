@@ -64,7 +64,8 @@ pub async fn create_or_get_thread_for_user(
         eprintln!("Failed to set thread category for thread {thread_id}: {e}");
     }
 
-    let canonical_channel_id_str = get_thread_channel_by_user_id(user_id, pool).await;
+    let canonical_channel_id_str =
+        found_or_logged(get_thread_channel_by_user_id(user_id, pool).await);
     let (target_channel_id, is_new_thread) =
         if let Some(canonical_id_str) = canonical_channel_id_str {
             let canonical_matches = canonical_id_str == channel.id.to_string();
@@ -287,7 +288,9 @@ pub async fn handle_thread_modal_interaction(
                 }
             };
 
-            if let Some(existing_channel_str) = get_thread_channel_by_user_id(user_id, pool).await {
+            if let Some(existing_channel_str) =
+                found_or_logged(get_thread_channel_by_user_id(user_id, pool).await)
+            {
                 let mut params = HashMap::new();
                 params.insert(
                     "channel".to_string(),

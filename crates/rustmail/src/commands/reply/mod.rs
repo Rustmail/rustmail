@@ -167,11 +167,11 @@ pub async fn send_staff_reply(
 
     let message_number = allocate_next_message_number(&thread.id, pool)
         .await
-        .map_err(|_| validation_failed("Failed to allocate message number"))?;
+        .map_err(failed_to("number a staff reply"))?;
 
     let mut ticket_status = get_thread_status(&thread.id, pool)
-        .await
-        .ok_or_else(|| validation_failed("Failed to get thread status"))?;
+        .await?
+        .ok_or_else(|| missing_ticket_status(&thread.id))?;
     ticket_status.last_message_by = TicketAuthor::Staff;
     ticket_status.last_message_at = Utc::now().timestamp();
     update_thread_status_db(&thread.id, &ticket_status, pool).await?;
@@ -200,10 +200,7 @@ pub async fn send_staff_reply(
         }
     };
 
-    let (_, dm_message) = staff_reply
-        .send_and_record(invocation, pool)
-        .await
-        .map_err(|_| validation_failed("Failed to send to thread"))?;
+    let (_, dm_message) = staff_reply.send_and_record(invocation, pool).await?;
     if dm_message.is_none() {
         return Err(ModmailError::Command(CommandError::SendDmFailed));
     }

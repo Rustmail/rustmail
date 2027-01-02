@@ -133,19 +133,20 @@ pub async fn handle_external_ticket_create(
         ));
     }
 
-    if thread_exists_by_user(user_id, &db_pool).await {
-        return if let Some(channel_id_str) = get_thread_channel_by_user_id(user_id, &db_pool).await
-        {
-            Err((
-                StatusCode::CONFLICT,
-                format!("User already has an active ticket: <#{}>", channel_id_str),
-            ))
-        } else {
-            Err((
-                StatusCode::CONFLICT,
-                "User already has an active ticket".to_string(),
-            ))
-        };
+    let open_ticket = get_thread_channel_by_user_id(user_id, &db_pool)
+        .await
+        .map_err(|e| {
+            eprintln!("{e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to check whether the user has an active ticket".to_string(),
+            )
+        })?;
+    if let Some(channel_id_str) = open_ticket {
+        return Err((
+            StatusCode::CONFLICT,
+            format!("User already has an active ticket: <#{}>", channel_id_str),
+        ));
     }
 
     let username = user.name.clone();

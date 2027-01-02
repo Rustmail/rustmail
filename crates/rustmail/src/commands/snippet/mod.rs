@@ -116,11 +116,7 @@ impl Command for SnippetCommand {
 
         match args {
             SnippetArgs::Create { key, content } => {
-                create_snippet(&key, &content, &invocation.user_id().to_string(), pool)
-                    .await
-                    .map_err(|_| {
-                        ModmailError::Command(CommandError::SnippetAlreadyExists(key.clone()))
-                    })?;
+                create_snippet(&key, &content, &invocation.user_id().to_string(), pool).await?;
                 invocation
                     .reply_translated(config, "snippet.created", Some(&key_param(&key)))
                     .await?;
@@ -165,17 +161,13 @@ impl Command for SnippetCommand {
                 self.reply_content(invocation, config, content).await?;
             }
             SnippetArgs::Edit { key, content } => {
-                update_snippet(&key, &content, pool).await.map_err(|_| {
-                    ModmailError::Command(CommandError::SnippetNotFound(key.clone()))
-                })?;
+                update_snippet(&key, &content, pool).await?;
                 invocation
                     .reply_translated(config, "snippet.updated", Some(&key_param(&key)))
                     .await?;
             }
             SnippetArgs::Delete { key } => {
-                delete_snippet(&key, pool).await.map_err(|_| {
-                    ModmailError::Command(CommandError::SnippetNotFound(key.clone()))
-                })?;
+                delete_snippet(&key, pool).await?;
                 invocation
                     .reply_translated(config, "snippet.deleted", Some(&key_param(&key)))
                     .await?;
@@ -183,7 +175,7 @@ impl Command for SnippetCommand {
             SnippetArgs::Use { key } => {
                 let in_ticket =
                     get_thread_by_channel_id(&invocation.channel_id().to_string(), pool)
-                        .await
+                        .await?
                         .is_some();
                 if in_ticket {
                     let reply = ReplyArgs {

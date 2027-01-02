@@ -56,52 +56,46 @@ async fn manage_incoming_message(
     let user_mutex = get_thread_lock(config, user_key);
     let guard = user_mutex.lock().await;
 
-    if thread_exists_by_user(msg.author.id, pool).await {
-        if let Some(channel_id_str) = get_thread_channel_by_user_id(msg.author.id, pool).await {
-            let channel_id_num = channel_id_str
-                .parse::<u64>()
-                .map_err(|_| validation_failed("Invalid channel ID format"))?;
+    let open_ticket = get_thread_channel_by_user_id(msg.author.id, pool).await?;
+    if let Some(channel_id_str) = open_ticket {
+        let channel_id = ticket_channel_id(&channel_id_str)?;
 
-            let channel_id = ChannelId::new(channel_id_num);
-
-            const MAX_ATTACHMENT_SIZE: u32 = 8 * 1024 * 1024;
-            for attachment in &msg.attachments {
-                if attachment.size > MAX_ATTACHMENT_SIZE {
-                    let _ = MessageBuilder::system_message(ctx, config)
-                        .translated_content(
-                            "discord.attachment_too_large",
-                            None,
-                            Some(msg.author.id),
-                            None,
-                        )
-                        .await
-                        .to_user(msg.author.id)
-                        .send(true)
-                        .await;
-
-                    drop(guard);
-                    return Ok(());
-                }
-            }
-
-            send_to_thread(ctx, channel_id, msg, config, false).await?;
-
-            if let Ok(thread) = fetch_thread(pool, &channel_id_str).await
-                && let Ok(existed) = delete_scheduled_closure(&thread.id, pool).await
-                && existed
-            {
+        const MAX_ATTACHMENT_SIZE: u32 = 8 * 1024 * 1024;
+        for attachment in &msg.attachments {
+            if attachment.size > MAX_ATTACHMENT_SIZE {
                 let _ = MessageBuilder::system_message(ctx, config)
                     .translated_content(
-                        "close.auto_canceled_on_message",
+                        "discord.attachment_too_large",
                         None,
                         Some(msg.author.id),
                         None,
                     )
                     .await
-                    .to_channel(channel_id)
+                    .to_user(msg.author.id)
                     .send(true)
                     .await;
+
+                drop(guard);
+                return Ok(());
             }
+        }
+
+        send_to_thread(ctx, channel_id, msg, config, false).await?;
+
+        if let Some(thread) = ok_or_logged(fetch_thread(pool, &channel_id_str).await)
+            && let Some(true) = ok_or_logged(delete_scheduled_closure(&thread.id, pool).await)
+        {
+            let _ = MessageBuilder::system_message(ctx, config)
+                .translated_content(
+                    "close.auto_canceled_on_message",
+                    None,
+                    Some(msg.author.id),
+                    None,
+                )
+                .await
+                .to_channel(channel_id)
+                .send(true)
+                .await;
         }
     } else {
         if maybe_start_category_selection(ctx, config, msg).await {
@@ -178,7 +172,8 @@ impl EventHandler for GuildMessagesHandler {
                 && let Some(pool) = &self.config.db_pool
             {
                 let channel_id_str = msg.channel_id.to_string();
-                if let Some(_thread) = get_thread_by_channel_id(&channel_id_str, pool).await
+                if let Some(_thread) =
+                    found_or_logged(get_thread_by_channel_id(&channel_id_str, pool).await)
                     && let Err(e) =
                         insert_internal_message(&ctx, &msg, &_thread.id, pool, &self.config).await
                 {

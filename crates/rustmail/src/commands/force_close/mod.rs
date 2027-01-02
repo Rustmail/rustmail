@@ -56,7 +56,7 @@ impl Command for ForceCloseCommand {
         let ctx = invocation.ctx();
         let channel_id = invocation.channel_id();
 
-        if is_a_ticket_channel(channel_id, pool).await {
+        if is_a_ticket_channel(channel_id, pool).await? {
             let orphaned = is_orphaned_thread_channel(channel_id, pool)
                 .await
                 .map_err(|e| ModmailError::Database(DatabaseError::QueryFailed(e.to_string())))?;

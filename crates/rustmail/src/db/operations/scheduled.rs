@@ -56,10 +56,7 @@ pub async fn upsert_scheduled_closure(
     .bind(required_permissions)
     .execute(pool)
     .await
-    .map_err(|e| {
-        eprintln!("Failed to upsert scheduled closure: {e:?}");
-        common::validation_failed("Failed to upsert scheduled closure")
-    })?;
+    .map_err(failed_to("upsert scheduled closure"))?;
 
     Ok(())
 }
@@ -69,7 +66,7 @@ pub async fn delete_scheduled_closure(thread_id: &str, pool: &SqlitePool) -> Mod
         .bind(thread_id)
         .execute(pool)
         .await
-        .map_err(|_| common::validation_failed("Failed to delete scheduled closure"))?;
+        .map_err(failed_to("delete scheduled closure"))?;
     Ok(res.rows_affected() > 0)
 }
 
@@ -83,7 +80,7 @@ pub async fn get_scheduled_closure(
     .bind(thread_id)
     .fetch_optional(pool)
     .await
-    .map_err(|_| validation_failed("Failed to fetch scheduled closure"))?;
+    .map_err(failed_to("fetch scheduled closure"))?;
 
     Ok(row_opt.map(|row| ScheduledClosure {
         thread_id: row.get::<String, _>(0),
@@ -100,7 +97,7 @@ pub async fn get_all_scheduled_closures(pool: &SqlitePool) -> ModmailResult<Vec<
     let rows = sqlx::query("SELECT thread_id, close_at, silent FROM scheduled_closures")
         .fetch_all(pool)
         .await
-        .map_err(|_| common::validation_failed("Failed to fetch scheduled closures"))?;
+        .map_err(failed_to("fetch scheduled closures"))?;
 
     Ok(rows
         .into_iter()

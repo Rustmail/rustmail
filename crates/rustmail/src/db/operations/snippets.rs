@@ -17,7 +17,13 @@ pub async fn create_snippet(
         created_by
     )
     .execute(pool)
-    .await?;
+    .await
+    .map_err(|error| match error.as_database_error() {
+        Some(cause) if cause.is_unique_violation() => {
+            ModmailError::Command(CommandError::SnippetAlreadyExists(key.to_string()))
+        }
+        _ => error.into(),
+    })?;
 
     Ok(())
 }
@@ -74,8 +80,8 @@ pub async fn update_snippet(
     .await?;
 
     if result.rows_affected() == 0 {
-        return Err(ModmailError::Database(DatabaseError::NotFound(
-            "Snippet not found".to_string(),
+        return Err(ModmailError::Command(CommandError::SnippetNotFound(
+            key.to_string(),
         )));
     }
 
@@ -94,8 +100,8 @@ pub async fn delete_snippet(key: &str, pool: &sqlx::SqlitePool) -> ModmailResult
     .await?;
 
     if result.rows_affected() == 0 {
-        return Err(ModmailError::Database(DatabaseError::NotFound(
-            "Snippet not found".to_string(),
+        return Err(ModmailError::Command(CommandError::SnippetNotFound(
+            key.to_string(),
         )));
     }
 

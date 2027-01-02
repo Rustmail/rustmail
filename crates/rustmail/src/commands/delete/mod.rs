@@ -89,8 +89,8 @@ impl Command for DeleteCommand {
         };
 
         let user_id = UserId::new(ticket.user_id as u64);
-        let ids = get_message_ids_by_number(number, user_id, &ticket.id, pool)
-            .await
+        let ids = get_message_ids_by_number(number, &ticket.id, pool)
+            .await?
             .ok_or_else(|| message_not_found(&number.to_string()))?;
 
         if let Some(id) = parse_message_id(&ids.inbox_message_id)

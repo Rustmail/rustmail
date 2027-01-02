@@ -89,7 +89,7 @@ impl Command for NewThreadCommand {
         if user.bot {
             return Err(ModmailError::Discord(DiscordError::UserIsABot));
         }
-        if let Some(channel_id) = get_thread_channel_by_user_id(user_id, pool).await {
+        if let Some(channel_id) = get_thread_channel_by_user_id(user_id, pool).await? {
             return Err(ModmailError::Command(
                 CommandError::UserHasAlreadyAThreadWithLink(user.name.clone(), channel_id),
             ));

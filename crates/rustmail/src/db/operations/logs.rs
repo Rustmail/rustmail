@@ -22,13 +22,7 @@ pub async fn get_logs_from_user_id(
     )
     .fetch_all(pool)
     .await
-    .map_err(|e| {
-        eprintln!(
-            "Database error getting logs for user ID {}: {:?}",
-            user_id, e
-        );
-        ModmailError::Database(DatabaseError::QueryFailed(e.to_string()))
-    })?;
+    .map_err(failed_to("list the past tickets of a user"))?;
 
     Ok(logs)
 }
