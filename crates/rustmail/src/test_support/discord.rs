@@ -1,18 +1,22 @@
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
+use chrono::Utc;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use serenity::all::{ApplicationId, ChannelId, Http, HttpBuilder, Permissions};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-static NEXT_ID: AtomicU64 = AtomicU64::new(100_000);
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 pub fn unique_id() -> u64 {
-    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+    const DISCORD_EPOCH: i64 = 1_420_070_400_000;
+    let milliseconds = (Utc::now().timestamp_millis() - DISCORD_EPOCH) as u64;
+    (milliseconds << 22) + NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
 pub async fn serve(app: Router) -> String {
@@ -33,6 +37,19 @@ struct WrittenMessage {
     channel_id: u64,
     payload: Value,
     only_visible_to: Option<u64>,
+}
+
+impl WrittenMessage {
+    fn as_read_back(&self) -> Value {
+        let mut author = user(APPLICATION_ID);
+        author["bot"] = json!(true);
+        let content = self.payload["content"].as_str().unwrap_or_default();
+        let mut message = message(self.id, self.channel_id, author, content);
+        if self.payload["message_reference"].is_object() {
+            message["message_reference"] = self.payload["message_reference"].clone();
+        }
+        message
+    }
 }
 
 struct StartedInteraction {
@@ -102,7 +119,10 @@ impl FakeDiscord {
             )
             .route("/api/v10/guilds/{guild}/members/{user}", get(get_member))
             .route("/api/v10/channels/{channel}", get(get_channel))
-            .route("/api/v10/channels/{channel}/messages", post(create_message))
+            .route(
+                "/api/v10/channels/{channel}/messages",
+                get(get_messages).post(create_message),
+            )
             .route(
                 "/api/v10/channels/{channel}/messages/{message}",
                 get(get_message).patch(edit_message).delete(delete_message),
@@ -359,7 +379,7 @@ pub fn message(id: u64, channel_id: u64, author: Value, content: &str) -> Value 
         "channel_id": channel_id.to_string(),
         "author": author,
         "content": content,
-        "timestamp": "2026-01-01T00:00:00+00:00",
+        "timestamp": Utc::now().to_rfc3339(),
         "edited_timestamp": null,
         "tts": false,
         "mention_everyone": false,
@@ -369,6 +389,16 @@ pub fn message(id: u64, channel_id: u64, author: Value, content: &str) -> Value 
         "embeds": [],
         "pinned": false,
         "type": 0,
+    })
+}
+
+pub fn file(name: &str, size: u32, url: &str) -> Value {
+    json!({
+        "id": unique_id().to_string(),
+        "filename": name,
+        "size": size,
+        "url": url,
+        "proxy_url": url,
     })
 }
 
@@ -495,6 +525,44 @@ async fn get_message(
         return refused(StatusCode::SERVICE_UNAVAILABLE, 0);
     }
     found_or(guild.received_messages.get(&message_id), 10008)
+}
+
+#[derive(Deserialize)]
+struct WantedMessages {
+    after: u64,
+    limit: usize,
+}
+
+async fn get_messages(
+    State(guild): State<SharedGuild>,
+    Path(channel_id): Path<u64>,
+    Query(wanted): Query<WantedMessages>,
+) -> Json<Value> {
+    let guild = guild.lock().unwrap();
+    let received = guild
+        .received_messages
+        .iter()
+        .filter(|(_, message)| message["channel_id"] == json!(channel_id.to_string()))
+        .map(|(id, message)| (*id, message.clone()));
+    let written = guild
+        .written_messages
+        .iter()
+        .filter(|message| message.channel_id == channel_id)
+        .map(|message| (message.id, message.as_read_back()));
+
+    let mut messages: Vec<(u64, Value)> = received
+        .chain(written)
+        .filter(|(id, _)| *id > wanted.after)
+        .collect();
+    messages.sort_by_key(|(id, _)| *id);
+    messages.truncate(wanted.limit);
+    Json(
+        messages
+            .into_iter()
+            .rev()
+            .map(|(_, message)| message)
+            .collect(),
+    )
 }
 
 async fn answer_interaction(

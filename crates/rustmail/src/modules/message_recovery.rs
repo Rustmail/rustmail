@@ -1,10 +1,13 @@
 use crate::prelude::config::*;
 use crate::prelude::db::*;
+use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use chrono::{DateTime, Utc};
-use serenity::all::{ChannelId, Context, GetMessages, Message, MessageId, UserId};
-use std::collections::HashMap;
+use serenity::all::{Context, GetMessages, Message, MessageId, UserId};
+use sqlx::SqlitePool;
+use std::collections::{HashMap, HashSet};
 
 pub struct MessageRecoveryResult {
     pub thread_id: String,
@@ -56,124 +59,59 @@ pub async fn recover_missing_messages(
 async fn recover_messages_for_thread(
     ctx: &Context,
     thread: &Thread,
-    pool: &sqlx::SqlitePool,
+    pool: &SqlitePool,
     config: &Config,
     last_recovery: DateTime<Utc>,
 ) -> MessageRecoveryResult {
-    let user_id = UserId::new(thread.user_id as u64);
-
-    let latest_message = match get_latest_thread_message(&thread.id, pool).await {
-        Ok(Some(msg)) => msg,
-        Ok(None) => {
-            return MessageRecoveryResult {
-                thread_id: thread.id.clone(),
-                recovered_count: 0,
-                success: true,
-                error_message: None,
-            };
-        }
-        Err(e) => {
-            return MessageRecoveryResult {
-                thread_id: thread.id.clone(),
-                recovered_count: 0,
-                success: false,
-                error_message: Some(format!("Failed to get latest message: {}", e)),
-            };
-        }
-    };
-
-    let last_dm_message_id = match &latest_message.dm_message_id {
-        Some(id) => id,
-        None => {
-            return MessageRecoveryResult {
-                thread_id: thread.id.clone(),
-                recovered_count: 0,
-                success: true,
-                error_message: None,
-            };
-        }
-    };
-
-    let dm_channel = match user_id.create_dm_channel(&ctx.http).await {
-        Ok(channel) => channel,
-        Err(e) => {
-            return MessageRecoveryResult {
-                thread_id: thread.id.clone(),
-                recovered_count: 0,
-                success: false,
-                error_message: Some(format!("Failed to create DM channel: {}", e)),
-            };
-        }
-    };
-
-    let message_id = match last_dm_message_id.parse::<u64>() {
-        Ok(id) => MessageId::new(id),
-        Err(_) => {
-            return MessageRecoveryResult {
-                thread_id: thread.id.clone(),
-                recovered_count: 0,
-                success: false,
-                error_message: Some("Invalid message ID format".to_string()),
-            };
-        }
-    };
-
-    let messages = match dm_channel
-        .messages(&ctx.http, GetMessages::new().after(message_id))
-        .await
-    {
-        Ok(messages) => messages,
-        Err(e) => {
-            return MessageRecoveryResult {
-                thread_id: thread.id.clone(),
-                recovered_count: 0,
-                success: false,
-                error_message: Some(format!("Failed to fetch messages: {}", e)),
-            };
-        }
-    };
-
-    if messages.is_empty() {
-        return MessageRecoveryResult {
-            thread_id: thread.id.clone(),
-            recovered_count: 0,
-            success: true,
-            error_message: None,
-        };
+    let recovered = deliver_missed_messages(ctx, thread, pool, config, last_recovery).await;
+    MessageRecoveryResult {
+        thread_id: thread.id.clone(),
+        success: recovered.is_ok(),
+        recovered_count: *recovered.as_ref().unwrap_or(&0),
+        error_message: recovered.err().map(|error| error.to_string()),
     }
+}
 
-    let mut messages_vec: Vec<_> = messages.into_iter().collect();
-    messages_vec.reverse();
+async fn deliver_missed_messages(
+    ctx: &Context,
+    thread: &Thread,
+    pool: &SqlitePool,
+    config: &Config,
+    last_recovery: DateTime<Utc>,
+) -> ModmailResult<u32> {
+    const MOST_MESSAGES_DISCORD_GIVES: u8 = 100;
+
+    let channel_id = ticket_channel_id(&thread.channel_id)?;
+    let user_id = UserId::new(thread.user_id as u64);
+    let last_known = last_known_direct_message(&thread.id, pool).await?;
+    let after_it = GetMessages::new()
+        .after(last_known)
+        .limit(MOST_MESSAGES_DISCORD_GIVES);
+    let mut messages = user_id
+        .create_dm_channel(&ctx.http)
+        .await?
+        .messages(&ctx.http, after_it)
+        .await?;
+    messages.reverse();
+
+    let already_answered = answered_by_the_bot(&messages);
+    let missed = messages.iter().filter(|message| {
+        is_written_by_a_user(message)
+            && !already_answered.contains(&message.id)
+            && message.timestamp.unix_timestamp() >= last_recovery.timestamp()
+    });
 
     let mut recovered_count = 0;
-    let channel_id = ChannelId::new(thread.channel_id.parse().unwrap_or(0));
-
-    let bot_user_id = ctx.cache.current_user().id;
-
-    for message in messages_vec {
-        if message.author.id == bot_user_id {
-            continue;
+    let mut told_about_a_failure = false;
+    for message in missed {
+        match forward_to_ticket(ctx, config, channel_id, message).await {
+            Ok(()) => recovered_count += 1,
+            Err(Undelivered::Failed(error)) if told_about_a_failure => eprintln!("{error}"),
+            Err(undelivered) => {
+                told_about_a_failure |= matches!(undelivered, Undelivered::Failed(_));
+                reply_to(&ctx.http, config, message, &undelivered.notice()).await;
+            }
         }
-
-        let message_timestamp = DateTime::from_timestamp(message.timestamp.unix_timestamp(), 0)
-            .unwrap_or_else(Utc::now);
-        if message_timestamp < last_recovery {
-            continue;
-        }
-
-        let content = extract_message_content(&message, config);
-
-        if content.trim().is_empty() {
-            continue;
-        }
-
-        let _ = MessageBuilder::begin_user_incoming(ctx, config, thread.id.clone(), &message)
-            .to_thread(channel_id)
-            .content(content.clone())
-            .send_and_record(pool)
-            .await;
-
-        recovered_count += 1;
     }
 
     if recovered_count > 0 {
@@ -193,12 +131,15 @@ async fn recover_messages_for_thread(
             .await;
     }
 
-    MessageRecoveryResult {
-        thread_id: thread.id.clone(),
-        recovered_count,
-        success: true,
-        error_message: None,
-    }
+    Ok(recovered_count)
+}
+
+fn answered_by_the_bot(messages: &[Message]) -> HashSet<MessageId> {
+    messages
+        .iter()
+        .filter(|message| message.author.bot)
+        .filter_map(|answer| answer.message_reference.as_ref()?.message_id)
+        .collect()
 }
 
 pub async fn send_recovery_summary(
@@ -238,19 +179,124 @@ pub async fn send_recovery_summary(
     }
 }
 
-fn extract_message_content(msg: &Message, config: &Config) -> String {
-    let mut content = if config.thread.embedded_message {
-        msg.embeds
-            .first()
-            .and_then(|e| e.description.clone())
-            .unwrap_or_else(|| msg.content.clone())
-    } else {
-        msg.content.clone()
-    };
+#[cfg(test)]
+mod tests {
+    use crate::test_support::*;
+    use axum::Router;
+    use serde_json::{Value, json};
+    use serenity::all::ChannelId;
 
-    if !content.is_empty() && config.thread.block_quote {
-        content = content.replace(">>> ", "");
+    const FILE_TOO_LARGE: &str = "**🚫 Your message was not sent: a file is over 8 MB.**\nSend a smaller file, or a link to it.";
+
+    async fn recover(bot: &Bot) {
+        let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+        bot.receive_text_command(channel, "!recover").await;
     }
 
-    content
+    fn large_file() -> Value {
+        file(
+            "video.mp4",
+            8 * 1024 * 1024 + 1,
+            "http://127.0.0.1:9/video.mp4",
+        )
+    }
+
+    fn times_written(bot: &Bot, ticket: ChannelId, text: &str) -> usize {
+        bot.texts_in(ticket).iter().filter(|t| *t == text).count()
+    }
+
+    #[tokio::test]
+    async fn a_message_missed_after_an_internal_message_is_recovered() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.receive_dm(user_id, "hello").await;
+        bot.receive_text_command(ticket, "who takes this one?")
+            .await;
+        bot.discord
+            .write_dm_from(user_id, json!({ "content": "anyone there?" }));
+
+        recover(&bot).await;
+
+        assert_eq!(times_written(&bot, ticket, "hello"), 1);
+        assert_eq!(times_written(&bot, ticket, "anyone there?"), 1);
+        assert!(bot.texts_sent_to(user_id).is_empty());
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn the_first_message_of_a_ticket_opened_by_the_team_is_recovered() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.discord
+            .write_dm_from(user_id, json!({ "content": "hello" }));
+
+        recover(&bot).await;
+
+        assert_eq!(times_written(&bot, ticket, "hello"), 1);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_missed_file_is_recovered() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let discord_files = serve(Router::new().fallback(|| async { "a photo" })).await;
+        let photo = file("photo.png", 7, &format!("{discord_files}/photo.png"));
+        bot.discord
+            .write_dm_from(user_id, json!({ "attachments": [photo] }));
+
+        recover(&bot).await;
+
+        let delivered = &bot.discord.written_messages_in(ticket)[0];
+        assert_eq!(delivered["sent_files"], json!(["photo.png"]));
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_once_however_many_missed_messages_could_not_be_recovered() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.discord
+            .write_dm_from(user_id, json!({ "content": "hello" }));
+        bot.discord
+            .write_dm_from(user_id, json!({ "content": "anyone there?" }));
+        bot.discord.delete_channel(ticket);
+
+        recover(&bot).await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_a_missed_message_was_refused() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.open_ticket_with(user_id).await;
+        bot.discord
+            .write_dm_from(user_id, json!({ "attachments": [large_file()] }));
+
+        recover(&bot).await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_not_told_again_about_a_message_that_was_already_refused() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        bot.open_ticket_with(user_id).await;
+        bot.receive_dm_with(user_id, json!({ "attachments": [large_file()] }))
+            .await;
+
+        recover(&bot).await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        bot.db.cleanup().await;
+    }
 }

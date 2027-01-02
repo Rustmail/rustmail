@@ -155,40 +155,36 @@ fn extract_message_content(msg: &Message, config: &Config) -> String {
     content
 }
 
-pub async fn get_latest_thread_message(
+pub async fn last_known_direct_message(
     thread_id: &str,
     pool: &SqlitePool,
-) -> Result<Option<ThreadMessage>, Error> {
-    let row = sqlx::query!(
+) -> ModmailResult<MessageId> {
+    let known = sqlx::query!(
         r#"
-        SELECT id, thread_id, user_id, user_name, is_anonymous,
-               dm_message_id, inbox_message_id, message_number,
-               created_at as "created_at: String", content, is_internal
-        FROM thread_messages
-        WHERE thread_id = ?
-        ORDER BY created_at DESC
-        LIMIT 1
+        SELECT unixepoch(t.created_at) as "ticket_opened_at!: i64",
+               (SELECT MAX(CAST(m.dm_message_id AS INTEGER))
+                FROM thread_messages m
+                WHERE m.thread_id = t.id) as "last_dm_id: i64"
+        FROM threads t
+        WHERE t.id = ?
         "#,
         thread_id
     )
-    .fetch_optional(pool)
-    .await?;
+    .fetch_one(pool)
+    .await
+    .map_err(failed_to("find the last direct message of a ticket"))?;
 
-    let latest = row.map(|row| ThreadMessage {
-        _id: row.id,
-        thread_id: row.thread_id,
-        user_id: row.user_id,
-        user_name: row.user_name,
-        is_anonymous: row.is_anonymous,
-        dm_message_id: row.dm_message_id,
-        inbox_message_id: row.inbox_message_id,
-        message_number: row.message_number,
-        _created_at: row.created_at,
-        content: row.content,
-        _is_internal: row.is_internal,
-    });
+    Ok(match known.last_dm_id {
+        Some(id) => MessageId::new(id as u64),
+        None => first_message_id_at(known.ticket_opened_at),
+    })
+}
 
-    Ok(latest)
+fn first_message_id_at(unix_seconds: i64) -> MessageId {
+    const DISCORD_EPOCH_SECONDS: i64 = 1_420_070_400;
+    const TIMESTAMP_SHIFT: u32 = 22;
+    let milliseconds = (unix_seconds - DISCORD_EPOCH_SECONDS).max(1) as u64 * 1000;
+    MessageId::new(milliseconds << TIMESTAMP_SHIFT)
 }
 
 pub async fn get_message_ids_by_message_id(
@@ -307,7 +303,7 @@ pub async fn get_thread_message_by_inbox_message_id(
     let row = sqlx::query!(
         r#"
         SELECT id, thread_id, user_id, user_name, is_anonymous,
-               dm_message_id, inbox_message_id, message_number,
+               inbox_message_id, message_number,
                created_at as "created_at: String", content, is_internal
         FROM thread_messages
         WHERE inbox_message_id = ?
@@ -325,7 +321,6 @@ pub async fn get_thread_message_by_inbox_message_id(
         user_id: row.user_id,
         user_name: row.user_name,
         is_anonymous: row.is_anonymous,
-        dm_message_id: row.dm_message_id,
         inbox_message_id: row.inbox_message_id,
         message_number: row.message_number,
         _created_at: row.created_at,
@@ -350,7 +345,7 @@ pub async fn get_thread_message_by_message_id(
     let row = sqlx::query!(
         r#"
         SELECT id, thread_id, user_id, user_name, is_anonymous,
-               dm_message_id, inbox_message_id, message_number,
+               inbox_message_id, message_number,
                created_at as "created_at: String", content, is_internal
         FROM thread_messages
         WHERE dm_message_id = ? OR inbox_message_id = ?
@@ -369,7 +364,6 @@ pub async fn get_thread_message_by_message_id(
         user_id: row.user_id,
         user_name: row.user_name,
         is_anonymous: row.is_anonymous,
-        dm_message_id: row.dm_message_id,
         inbox_message_id: row.inbox_message_id,
         message_number: row.message_number,
         _created_at: row.created_at,
@@ -396,7 +390,7 @@ pub async fn get_thread_message_by_dm_message_id(
     let row = sqlx::query!(
         r#"
         SELECT id, thread_id, user_id, user_name, is_anonymous,
-               dm_message_id, inbox_message_id, message_number,
+               inbox_message_id, message_number,
                created_at as "created_at: String", content, is_internal
         FROM thread_messages
         WHERE dm_message_id = ?
@@ -415,7 +409,6 @@ pub async fn get_thread_message_by_dm_message_id(
         user_id: row.user_id,
         user_name: row.user_name,
         is_anonymous: row.is_anonymous,
-        dm_message_id: row.dm_message_id,
         inbox_message_id: row.inbox_message_id,
         message_number: row.message_number,
         _created_at: row.created_at,
@@ -440,7 +433,6 @@ pub struct ThreadMessage {
     pub user_id: i64,
     pub user_name: String,
     pub is_anonymous: bool,
-    pub dm_message_id: Option<String>,
     pub inbox_message_id: Option<String>,
     pub message_number: Option<i64>,
     pub _created_at: String,

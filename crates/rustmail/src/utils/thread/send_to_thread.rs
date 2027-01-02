@@ -115,6 +115,17 @@ pub fn refuse_what_cannot_be_forwarded(msg: &Message) -> Result<(), Undelivered>
     Ok(())
 }
 
+pub async fn forward_to_ticket(
+    ctx: &Context,
+    config: &Config,
+    ticket: ChannelId,
+    msg: &Message,
+) -> Result<(), Undelivered> {
+    refuse_what_cannot_be_forwarded(msg)?;
+    send_to_thread(ctx, ticket, msg, config, false).await?;
+    Ok(())
+}
+
 pub fn is_written_by_a_user(msg: &Message) -> bool {
     !msg.author.bot && matches!(msg.kind, MessageType::Regular | MessageType::InlineReply)
 }

@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        SELECT unixepoch(t.created_at) as \"ticket_opened_at!: i64\",\n               (SELECT MAX(CAST(m.dm_message_id AS INTEGER))\n                FROM thread_messages m\n                WHERE m.thread_id = t.id) as \"last_dm_id: i64\"\n        FROM threads t\n        WHERE t.id = ?\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "ticket_opened_at!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "last_dm_id: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "9f9338488b3d9037c81384c66af4a79abbb55839b9e0d499d48203e5559e8310"
+}

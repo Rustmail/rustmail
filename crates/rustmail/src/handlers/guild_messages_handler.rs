@@ -54,7 +54,6 @@ async fn manage_incoming_message(
     msg: &Message,
     config: &Config,
 ) -> Result<(), Undelivered> {
-    refuse_what_cannot_be_forwarded(msg)?;
     let pool = config
         .db_pool
         .as_ref()
@@ -68,7 +67,7 @@ async fn manage_incoming_message(
     if let Some(channel_id_str) = open_ticket {
         let channel_id = ticket_channel_id(&channel_id_str)?;
 
-        send_to_thread(ctx, channel_id, msg, config, false).await?;
+        forward_to_ticket(ctx, config, channel_id, msg).await?;
 
         if let Some(thread) = ok_or_logged(fetch_thread(pool, &channel_id_str).await)
             && let Some(true) = ok_or_logged(delete_scheduled_closure(&thread.id, pool).await)
@@ -86,6 +85,7 @@ async fn manage_incoming_message(
                 .await;
         }
     } else {
+        refuse_what_cannot_be_forwarded(msg)?;
         if !is_community_member(ctx, config, msg.author.id).await? {
             return Err(Undelivered::OutsideTheCommunity);
         }
@@ -379,14 +379,12 @@ mod tests {
 
     const FILE_TOO_LARGE: &str = "**🚫 Your message was not sent: a file is over 8 MB.**\nSend a smaller file, or a link to it.";
 
-    fn file_of(size: u32) -> Value {
-        json!({
-            "id": unique_id().to_string(),
-            "filename": "video.mp4",
-            "size": size,
-            "url": "http://127.0.0.1:9/video.mp4",
-            "proxy_url": "http://127.0.0.1:9/video.mp4",
-        })
+    fn large_file() -> Value {
+        file(
+            "video.mp4",
+            8 * 1024 * 1024 + 1,
+            "http://127.0.0.1:9/video.mp4",
+        )
     }
 
     #[tokio::test]
@@ -472,12 +470,11 @@ mod tests {
         let bot = Bot::start().await;
         let user_id = bot.discord.add_member(&[]);
         let ticket = bot.open_ticket_with(user_id).await;
-        let video = file_of(8 * 1024 * 1024 + 1);
 
         let lost = bot
             .receive_dm_with(
                 user_id,
-                json!({ "content": "look", "attachments": [video] }),
+                json!({ "content": "look", "attachments": [large_file()] }),
             )
             .await;
 
@@ -495,9 +492,8 @@ mod tests {
         let bot = Bot::start().await;
         bot.offer_category("Billing").await;
         let user_id = bot.discord.add_member(&[]);
-        let video = file_of(8 * 1024 * 1024 + 1);
 
-        bot.receive_dm_with(user_id, json!({ "attachments": [video] }))
+        bot.receive_dm_with(user_id, json!({ "attachments": [large_file()] }))
             .await;
 
         assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
@@ -509,9 +505,8 @@ mod tests {
         let bot = Bot::start().await;
         let user_id = bot.discord.add_member(&[]);
         let ticket = bot.open_ticket_with(user_id).await;
-        let mut photo = file_of(1024);
         let discord_files = serve(Router::new().fallback(|| async { "a photo" })).await;
-        photo["url"] = json!(format!("{discord_files}/photo.png"));
+        let photo = file("photo.png", 7, &format!("{discord_files}/photo.png"));
 
         bot.receive_dm_with(
             user_id,
@@ -531,9 +526,8 @@ mod tests {
         let bot = Bot::start().await;
         let user_id = bot.discord.add_member(&[]);
         let ticket = bot.open_ticket_with(user_id).await;
-        let mut photo = file_of(1024);
-        let gone = serve(Router::new()).await;
-        photo["url"] = json!(format!("{gone}/photo.png"));
+        let empty_site = serve(Router::new()).await;
+        let photo = file("photo.png", 7, &format!("{empty_site}/photo.png"));
 
         bot.receive_dm_with(
             user_id,
