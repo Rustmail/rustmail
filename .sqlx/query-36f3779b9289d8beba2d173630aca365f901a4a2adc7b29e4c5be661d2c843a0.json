@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT id, thread_id, user_id, user_name, is_anonymous,\n               dm_message_id, inbox_message_id, message_number,\n               created_at as \"created_at: String\", content, is_internal\n        FROM thread_messages\n        WHERE thread_id = ?\n        ORDER BY created_at DESC\n        LIMIT 1\n        ",
+  "query": "\n        SELECT id, thread_id, user_id, user_name, is_anonymous,\n               inbox_message_id, message_number,\n               created_at as \"created_at: String\", content, is_internal\n        FROM thread_messages\n        WHERE dm_message_id = ?\n        AND thread_status = 1\n        ORDER BY created_at DESC\n        LIMIT 1\n        ",
   "describe": {
     "columns": [
       {
@@ -59,19 +59,8 @@
         }
       },
       {
-        "name": "dm_message_id",
-        "ordinal": 5,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "thread_messages",
-            "name": "dm_message_id"
-          }
-        }
-      },
-      {
         "name": "inbox_message_id",
-        "ordinal": 6,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +71,7 @@
       },
       {
         "name": "message_number",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +82,7 @@
       },
       {
         "name": "created_at: String",
-        "ordinal": 8,
+        "ordinal": 7,
         "type_info": "Datetime",
         "origin": {
           "Table": {
@@ -104,7 +93,7 @@
       },
       {
         "name": "content",
-        "ordinal": 9,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -115,7 +104,7 @@
       },
       {
         "name": "is_internal",
-        "ordinal": 10,
+        "ordinal": 9,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -136,11 +125,10 @@
       false,
       true,
       true,
-      true,
       false,
       false,
       false
     ]
   },
-  "hash": "19a1b22e10deb0dd6e9bf4b5fb6f54d9cc00ff70392c014872208fbf09be4c46"
+  "hash": "36f3779b9289d8beba2d173630aca365f901a4a2adc7b29e4c5be661d2c843a0"
 }

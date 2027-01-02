@@ -297,7 +297,36 @@ pub fn write(text: &Text) -> String {
         Text::ChooseAnotherOrFreeUpSpace => {
             "Choose another one, or delete some of its channels.".to_string()
         }
+        Text::TheTeamOpenedATicket => "The team opened a ticket with you.".to_string(),
+        Text::WriteHereToAnswer => "Write here to answer.".to_string(),
+        Text::WhatIsYourTicketAbout => "What is your ticket about?".to_string(),
+        Text::WithoutAChoice { delay } => format!(
+            "If you do not choose within {}, your ticket opens in {}.",
+            duration(*delay),
+            bold(&write(&Text::GeneralCategory))
+        ),
+        Text::GeneralCategory => "General".to_string(),
+        Text::CategoryNamed { name } => name.clone(),
         Text::MessageDidNotReachTheTeam => "Your message did not reach the team.".to_string(),
+        Text::SendItAgainOrGiveCode => {
+            "Send it again in a few minutes. If it happens again, give this code to the team."
+                .to_string()
+        }
+        Text::MessageNotSentDuringMaintenance => {
+            "Your message was not sent: support is under maintenance.".to_string()
+        }
+        Text::SendItAgainLater => "Send it again later.".to_string(),
+        Text::MessageNotSentWithALargeFile { max_megabytes } => {
+            format!("Your message was not sent: a file is over {max_megabytes} MB.")
+        }
+        Text::SendASmallerFile => "Send a smaller file, or a link to it.".to_string(),
+        Text::MessageNotSentWithoutTextOrFile => {
+            "Your message was not sent: it has no text and no file.".to_string()
+        }
+        Text::WriteWordsInstead => {
+            "Write some text instead. Stickers, polls and forwarded messages are not passed on."
+                .to_string()
+        }
         Text::OnlyMembersCanOpenATicket => {
             "Only members of the server can open a ticket.".to_string()
         }

@@ -3,6 +3,7 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::modules::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use serenity::all::{GuildId, MessageId, UserId};
 use serenity::{
@@ -36,17 +37,23 @@ impl GuildMessagesHandler {
             maintenance_mode,
         }
     }
+
+    async fn receive_dm(&self, ctx: &Context, msg: &Message) -> Result<(), Undelivered> {
+        if !is_written_by_a_user(msg) {
+            return Ok(());
+        }
+        if self.maintenance_mode.load(Ordering::Relaxed) {
+            return Err(Undelivered::UnderMaintenance);
+        }
+        manage_incoming_message(ctx, msg, &self.config).await
+    }
 }
 
 async fn manage_incoming_message(
     ctx: &Context,
     msg: &Message,
     config: &Config,
-) -> ModmailResult<()> {
-    if msg.author.bot {
-        return Ok(());
-    }
-
+) -> Result<(), Undelivered> {
     let pool = config
         .db_pool
         .as_ref()
@@ -60,27 +67,7 @@ async fn manage_incoming_message(
     if let Some(channel_id_str) = open_ticket {
         let channel_id = ticket_channel_id(&channel_id_str)?;
 
-        const MAX_ATTACHMENT_SIZE: u32 = 8 * 1024 * 1024;
-        for attachment in &msg.attachments {
-            if attachment.size > MAX_ATTACHMENT_SIZE {
-                let _ = MessageBuilder::system_message(ctx, config)
-                    .translated_content(
-                        "discord.attachment_too_large",
-                        None,
-                        Some(msg.author.id),
-                        None,
-                    )
-                    .await
-                    .to_user(msg.author.id)
-                    .send(true)
-                    .await;
-
-                drop(guard);
-                return Ok(());
-            }
-        }
-
-        send_to_thread(ctx, channel_id, msg, config, false).await?;
+        forward_to_ticket(ctx, config, channel_id, msg).await?;
 
         if let Some(thread) = ok_or_logged(fetch_thread(pool, &channel_id_str).await)
             && let Some(true) = ok_or_logged(delete_scheduled_closure(&thread.id, pool).await)
@@ -98,7 +85,11 @@ async fn manage_incoming_message(
                 .await;
         }
     } else {
-        if maybe_start_category_selection(ctx, config, msg).await {
+        refuse_what_cannot_be_forwarded(msg)?;
+        if !is_community_member(ctx, config, msg.author.id).await? {
+            return Err(Undelivered::OutsideTheCommunity);
+        }
+        if hold_until_a_category_is_chosen(ctx, config, pool, msg).await? {
             drop(guard);
             return Ok(());
         }
@@ -113,24 +104,8 @@ async fn manage_incoming_message(
 impl EventHandler for GuildMessagesHandler {
     async fn message(&self, ctx: Context, msg: Message) {
         if msg.guild_id.is_none() {
-            if self.maintenance_mode.load(Ordering::Relaxed) {
-                let _ = MessageBuilder::system_message(&ctx, &self.config)
-                    .translated_content(
-                        "status.maintenance_mode_active_user",
-                        None,
-                        Some(msg.author.id),
-                        None,
-                    )
-                    .await
-                    .to_user(msg.author.id)
-                    .send(true)
-                    .await;
-                return;
-            }
-
-            if let Err(error) = manage_incoming_message(&ctx, &msg, &self.config).await {
-                eprintln!("Failed to forward a DM to its ticket: {error}");
-                tell_user_message_not_delivered(&ctx, &self.config, msg.author.id).await;
+            if let Err(undelivered) = self.receive_dm(&ctx, &msg).await {
+                reply_to(&ctx.http, &self.config, &msg, &undelivered.notice()).await;
             }
             return;
         }
@@ -397,9 +372,10 @@ impl EventHandler for GuildMessagesHandler {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::prelude::i18n::*;
     use crate::test_support::*;
+    use axum::Router;
+    use serde_json::json;
+    use std::sync::atomic::Ordering;
 
     #[tokio::test]
     async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {
@@ -408,17 +384,24 @@ mod tests {
         let ticket = bot.open_ticket_with(user_id).await;
         bot.discord.delete_channel(ticket);
 
-        bot.receive_dm(user_id, "hello").await;
+        let lost = bot.receive_dm(user_id, "hello").await;
 
         assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
+        let notice = &bot.messages_sent_to(user_id)[0];
+        assert_eq!(
+            notice["message_reference"]["message_id"],
+            json!(lost.to_string())
+        );
+        let footer = notice["embeds"][0]["footer"]["text"].as_str();
+        let code = footer.and_then(|footer| footer.strip_prefix("Code "));
+        assert_eq!(code.map(str::len), Some(5));
         bot.db.cleanup().await;
     }
 
     #[tokio::test]
     async fn an_undelivered_message_is_told_in_the_language_of_the_server() {
         let mut bot = Bot::start().await;
-        let french = ErrorHandler::with_language(Language::French);
-        bot.config.error_handler = Some(Arc::new(french));
+        bot.config.language.default_language = "fr".to_string();
         let user_id = bot.discord.add_member(&[]);
         let ticket = bot.open_ticket_with(user_id).await;
         bot.discord.delete_channel(ticket);
@@ -427,8 +410,174 @@ mod tests {
 
         assert_eq!(
             bot.texts_sent_to(user_id),
-            ["Votre message n'est pas parvenu à l'équipe. Vous pouvez le renvoyer."]
+            [
+                "**❌ Votre message n'est pas parvenu à l'équipe.**\nRenvoyez-le dans quelques minutes. Si cela se reproduit, donnez ce code à l'équipe."
+            ]
         );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_message_was_not_sent_during_maintenance() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.maintenance_mode.store(true, Ordering::Relaxed);
+
+        let lost = bot.receive_dm(user_id, "hello").await;
+
+        assert!(bot.texts_in(ticket).is_empty());
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [
+                "**🚫 Your message was not sent: support is under maintenance.**\nSend it again later."
+            ]
+        );
+        assert_eq!(
+            bot.messages_sent_to(user_id)[0]["message_reference"]["message_id"],
+            json!(lost.to_string())
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_bot_gets_no_answer_during_maintenance() {
+        let bot = Bot::start().await;
+        let other_bot = bot.discord.add_member(&[]);
+        let mut author = user(other_bot);
+        author["bot"] = json!(true);
+        bot.maintenance_mode.store(true, Ordering::Relaxed);
+
+        bot.receive_dm_with(other_bot, json!({ "content": "beep", "author": author }))
+            .await;
+
+        assert!(bot.texts_sent_to(other_bot).is_empty());
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_message_was_not_sent_because_of_a_large_file() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+
+        let lost = bot
+            .receive_dm_with(
+                user_id,
+                json!({ "content": "look", "attachments": [large_file()] }),
+            )
+            .await;
+
+        assert!(bot.texts_in(ticket).is_empty());
+        assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        assert_eq!(
+            bot.messages_sent_to(user_id)[0]["message_reference"]["message_id"],
+            json!(lost.to_string())
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_large_file_is_refused_before_a_category_is_asked_for() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm_with(user_id, json!({ "attachments": [large_file()] }))
+            .await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_file_reaches_the_ticket_with_its_message() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let discord_files = serve(Router::new().fallback(|| async { "a photo" })).await;
+        let photo = file("photo.png", 7, &format!("{discord_files}/photo.png"));
+
+        bot.receive_dm_with(
+            user_id,
+            json!({ "content": "look", "attachments": [photo] }),
+        )
+        .await;
+
+        assert_eq!(bot.texts_in(ticket), ["look"]);
+        let delivered = &bot.discord.written_messages_in(ticket)[0];
+        assert_eq!(delivered["sent_files"], json!(["photo.png"]));
+        assert!(bot.texts_sent_to(user_id).is_empty());
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_message_was_lost_when_its_file_could_not_be_fetched() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let empty_site = serve(Router::new()).await;
+        let photo = file("photo.png", 7, &format!("{empty_site}/photo.png"));
+
+        bot.receive_dm_with(
+            user_id,
+            json!({ "content": "look", "attachments": [photo] }),
+        )
+        .await;
+
+        assert!(bot.discord.written_messages_in(ticket).is_empty());
+        assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_outside_the_server_is_refused_before_a_category_is_asked_for() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        let stranger = unique_id();
+
+        bot.receive_dm(stranger, "hello").await;
+
+        assert_eq!(
+            bot.texts_sent_to(stranger),
+            [
+                "**🚫 Your message did not reach the team.**\nOnly members of the server can open a ticket."
+            ]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_a_message_without_text_or_file_was_not_sent() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let sticker = json!({ "id": unique_id().to_string(), "name": "wave", "format_type": 1 });
+
+        bot.receive_dm_with(user_id, json!({ "sticker_items": [sticker] }))
+            .await;
+
+        assert!(bot.discord.written_messages_in(ticket).is_empty());
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [
+                "**🚫 Your message was not sent: it has no text and no file.**\nWrite some text instead. Stickers, polls and forwarded messages are not passed on."
+            ]
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn pinning_a_message_opens_no_ticket_and_gets_no_answer() {
+        const PINNED_A_MESSAGE: u8 = 6;
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm_with(user_id, json!({ "type": PINNED_A_MESSAGE }))
+            .await;
+
+        assert!(bot.discord.channels_in(bot.inbox).is_empty());
+        assert!(bot.texts_sent_to(user_id).is_empty());
         bot.db.cleanup().await;
     }
 

@@ -44,14 +44,18 @@ fn error_notice(
             details: vec![details],
         },
         Explanation::Unexpected => {
-            let reference_code = new_reference_code();
-            eprintln!("[{reference_code}] {error}");
-            Notice::UnexpectedError {
-                headline: unexpected_headline,
-                details: vec![Text::TryAgainOrGiveCode],
-                reference_code,
-            }
+            unexpected_error(error, unexpected_headline, Text::TryAgainOrGiveCode)
         }
+    }
+}
+
+pub(super) fn unexpected_error(error: &ModmailError, headline: Text, what_to_do: Text) -> Notice {
+    let reference_code = new_reference_code();
+    eprintln!("[{reference_code}] {error}");
+    Notice::UnexpectedError {
+        headline,
+        details: vec![what_to_do],
+        reference_code,
     }
 }
 

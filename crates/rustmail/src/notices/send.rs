@@ -1,7 +1,9 @@
 use super::Notice;
 use crate::prelude::config::*;
 use crate::prelude::errors::*;
-use serenity::all::{CreateInteractionResponse, Http, InteractionId, Message, MessageReference};
+use serenity::all::{
+    CreateInteractionResponse, Http, InteractionId, Message, MessageReference, UserId,
+};
 
 pub async fn reply_to(
     http: &Http,
@@ -19,6 +21,17 @@ pub async fn reply_to(
         .await
         .inspect_err(|error| eprintln!("Failed to answer a message: {error}"))
         .ok()
+}
+
+pub async fn send_to_user(
+    http: &Http,
+    config: &Config,
+    user_id: UserId,
+    notice: &Notice,
+) -> ModmailResult<Message> {
+    let message = notice.to_message(config.language.get_default_language());
+    let dm_channel = user_id.create_dm_channel(http).await?;
+    Ok(dm_channel.send_message(http, message).await?)
 }
 
 pub async fn answer_privately(

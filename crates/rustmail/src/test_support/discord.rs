@@ -1,17 +1,22 @@
-use axum::extract::{Path, State};
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
+use chrono::Utc;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use serenity::all::{ApplicationId, ChannelId, Http, HttpBuilder, Permissions};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-static NEXT_ID: AtomicU64 = AtomicU64::new(100_000);
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 pub fn unique_id() -> u64 {
-    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+    const DISCORD_EPOCH: i64 = 1_420_070_400_000;
+    let milliseconds = (Utc::now().timestamp_millis() - DISCORD_EPOCH) as u64;
+    (milliseconds << 22) + NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
 pub async fn serve(app: Router) -> String {
@@ -32,6 +37,19 @@ struct WrittenMessage {
     channel_id: u64,
     payload: Value,
     only_visible_to: Option<u64>,
+}
+
+impl WrittenMessage {
+    fn as_read_back(&self) -> Value {
+        let mut author = user(APPLICATION_ID);
+        author["bot"] = json!(true);
+        let content = self.payload["content"].as_str().unwrap_or_default();
+        let mut message = message(self.id, self.channel_id, author, content);
+        if self.payload["message_reference"].is_object() {
+            message["message_reference"] = self.payload["message_reference"].clone();
+        }
+        message
+    }
 }
 
 struct StartedInteraction {
@@ -101,7 +119,10 @@ impl FakeDiscord {
             )
             .route("/api/v10/guilds/{guild}/members/{user}", get(get_member))
             .route("/api/v10/channels/{channel}", get(get_channel))
-            .route("/api/v10/channels/{channel}/messages", post(create_message))
+            .route(
+                "/api/v10/channels/{channel}/messages",
+                get(get_messages).post(create_message),
+            )
             .route(
                 "/api/v10/channels/{channel}/messages/{message}",
                 get(get_message).patch(edit_message).delete(delete_message),
@@ -119,6 +140,7 @@ impl FakeDiscord {
                 delete(delete_interaction_answer),
             )
             .route("/api/v10/users/@me/channels", post(open_dm_channel))
+            .route("/api/v10/users/{user}", get(get_user))
             .with_state(guild.clone());
         let url = serve(app).await;
 
@@ -250,11 +272,14 @@ impl FakeDiscord {
         self.guild.lock().unwrap().dm_channel_with(user_id)
     }
 
-    pub fn write_dm_from(&self, user_id: u64, content: &str) -> Value {
+    pub fn write_dm_from(&self, user_id: u64, fields: Value) -> Value {
         let id = unique_id();
         let mut guild = self.guild.lock().unwrap();
         let dm_channel = guild.dm_channel_with(user_id).get();
-        let dm = message(id, dm_channel, user(user_id), content);
+        let mut dm = message(id, dm_channel, user(user_id), "");
+        for (field, value) in fields.as_object().expect("message fields") {
+            dm[field] = value.clone();
+        }
         guild.received_messages.insert(id, dm.clone());
         dm
     }
@@ -282,6 +307,10 @@ impl FakeDiscord {
 
     pub fn make_received_messages_unreadable(&self) {
         self.guild.lock().unwrap().received_messages_are_unreadable = true;
+    }
+
+    pub fn make_received_messages_readable(&self) {
+        self.guild.lock().unwrap().received_messages_are_unreadable = false;
     }
 
     pub fn move_channel(&self, channel_id: ChannelId, category: ChannelId) {
@@ -354,7 +383,7 @@ pub fn message(id: u64, channel_id: u64, author: Value, content: &str) -> Value 
         "channel_id": channel_id.to_string(),
         "author": author,
         "content": content,
-        "timestamp": "2026-01-01T00:00:00+00:00",
+        "timestamp": Utc::now().to_rfc3339(),
         "edited_timestamp": null,
         "tts": false,
         "mention_everyone": false,
@@ -364,6 +393,24 @@ pub fn message(id: u64, channel_id: u64, author: Value, content: &str) -> Value 
         "embeds": [],
         "pinned": false,
         "type": 0,
+    })
+}
+
+pub fn large_file() -> Value {
+    file(
+        "video.mp4",
+        8 * 1024 * 1024 + 1,
+        "http://127.0.0.1:9/video.mp4",
+    )
+}
+
+pub fn file(name: &str, size: u32, url: &str) -> Value {
+    json!({
+        "id": unique_id().to_string(),
+        "filename": name,
+        "size": size,
+        "url": url,
+        "proxy_url": url,
     })
 }
 
@@ -457,6 +504,10 @@ async fn get_member(
     found_or(guild.lock().unwrap().members.get(&user_id), 10007)
 }
 
+async fn get_user(Path(user_id): Path<u64>) -> Json<Value> {
+    Json(user(user_id))
+}
+
 async fn get_channel(
     State(guild): State<SharedGuild>,
     Path(channel_id): Path<u64>,
@@ -486,6 +537,42 @@ async fn get_message(
         return refused(StatusCode::SERVICE_UNAVAILABLE, 0);
     }
     found_or(guild.received_messages.get(&message_id), 10008)
+}
+
+#[derive(Deserialize)]
+struct WantedMessages {
+    after: u64,
+    limit: usize,
+}
+
+async fn get_messages(
+    State(guild): State<SharedGuild>,
+    Path(channel_id): Path<u64>,
+    Query(wanted): Query<WantedMessages>,
+) -> (StatusCode, Json<Value>) {
+    let guild = guild.lock().unwrap();
+    if guild.received_messages_are_unreadable {
+        return refused(StatusCode::SERVICE_UNAVAILABLE, 0);
+    }
+    let received = guild
+        .received_messages
+        .iter()
+        .filter(|(_, message)| message["channel_id"] == json!(channel_id.to_string()))
+        .map(|(id, message)| (*id, message.clone()));
+    let written = guild
+        .written_messages
+        .iter()
+        .filter(|message| message.channel_id == channel_id)
+        .map(|message| (message.id, message.as_read_back()));
+
+    let mut messages: Vec<(u64, Value)> = received
+        .chain(written)
+        .filter(|(id, _)| *id > wanted.after)
+        .collect();
+    messages.sort_by_key(|(id, _)| *id);
+    messages.truncate(wanted.limit);
+    let newest_first = messages.into_iter().rev().map(|(_, message)| message);
+    (StatusCode::OK, Json(newest_first.collect()))
 }
 
 async fn answer_interaction(
@@ -590,9 +677,28 @@ async fn delete_message(
 async fn create_message(
     State(guild): State<SharedGuild>,
     Path(channel_id): Path<u64>,
-    Json(written): Json<Value>,
+    body: Bytes,
 ) -> (StatusCode, Json<Value>) {
-    write_message(&guild, channel_id, unique_id(), written)
+    write_message(&guild, channel_id, unique_id(), payload_of(&body))
+}
+
+fn payload_of(body: &[u8]) -> Value {
+    serde_json::from_slice(body).unwrap_or_else(|_| payload_with_files(body))
+}
+
+fn payload_with_files(multipart: &[u8]) -> Value {
+    const PAYLOAD: &str = "name=\"payload_json\"\r\n\r\n";
+    const FILE_NAME: &str = "filename=\"";
+    let text = String::from_utf8_lossy(multipart);
+    let (_, payload) = text.split_once(PAYLOAD).expect("payload of a message");
+    let (payload, _) = payload.split_once("\r\n--").expect("end of the payload");
+    let mut payload: Value = serde_json::from_str(payload).expect("JSON payload");
+    let file_names = text
+        .split(FILE_NAME)
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next());
+    payload["sent_files"] = file_names.collect();
+    payload
 }
 
 async fn edit_message(

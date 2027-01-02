@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT id, thread_id, user_id, user_name, is_anonymous,\n               dm_message_id, inbox_message_id, message_number,\n               created_at as \"created_at: String\", content, is_internal\n        FROM thread_messages\n        WHERE dm_message_id = ? OR inbox_message_id = ?\n        ORDER BY created_at DESC\n        LIMIT 1\n        ",
+  "query": "\n        SELECT id, thread_id, user_id, user_name, is_anonymous,\n               inbox_message_id, message_number,\n               created_at as \"created_at: String\", content, is_internal\n        FROM thread_messages\n        WHERE dm_message_id = ? OR inbox_message_id = ?\n        ORDER BY created_at DESC\n        LIMIT 1\n        ",
   "describe": {
     "columns": [
       {
@@ -59,19 +59,8 @@
         }
       },
       {
-        "name": "dm_message_id",
-        "ordinal": 5,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "thread_messages",
-            "name": "dm_message_id"
-          }
-        }
-      },
-      {
         "name": "inbox_message_id",
-        "ordinal": 6,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +71,7 @@
       },
       {
         "name": "message_number",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +82,7 @@
       },
       {
         "name": "created_at: String",
-        "ordinal": 8,
+        "ordinal": 7,
         "type_info": "Datetime",
         "origin": {
           "Table": {
@@ -104,7 +93,7 @@
       },
       {
         "name": "content",
-        "ordinal": 9,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -115,7 +104,7 @@
       },
       {
         "name": "is_internal",
-        "ordinal": 10,
+        "ordinal": 9,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -136,11 +125,10 @@
       false,
       true,
       true,
-      true,
       false,
       false,
       false
     ]
   },
-  "hash": "a97fc2e1d356748f9253aede913332b848d8da2d1801c4e47e6efaa90f42d4c2"
+  "hash": "d3497cb345c989d3747451656232117ca118ca9a6fd6eb00e2827d320ce411f7"
 }

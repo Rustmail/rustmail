@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        SELECT CAST(dm_message_id AS INTEGER) as \"id!: i64\"\n        FROM thread_messages\n        WHERE thread_id = ? AND dm_message_id IS NOT NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ba59c893b3ed7c8277fe11f62d718d98ad113cb3cf16c3b8e67cb9d7eba54478"
+}

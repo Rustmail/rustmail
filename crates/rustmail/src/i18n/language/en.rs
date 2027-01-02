@@ -19,10 +19,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
             .with_description("Couldn't create a direct message channel with the user"),
     );
     dict.messages.insert(
-        "discord.attachment_too_large".to_string(),
-        DictionaryMessage::new("Your attachment is too large! Discord has a file size limit of 8 MB for attachments. Please reduce the file size or send a link."),
-    );
-    dict.messages.insert(
         "command.command_failed".to_string(),
         DictionaryMessage::new("Command failed: {error}")
             .with_description("The command could not be completed"),
@@ -45,10 +41,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
         "message.send_failed".to_string(),
         DictionaryMessage::new("Failed to send message")
             .with_description("An error occurred while sending the message"),
-    );
-    dict.messages.insert(
-        "message.not_delivered".to_string(),
-        DictionaryMessage::new("Your message did not reach the team. You can send it again."),
     );
     dict.messages.insert(
         "message.too_long".to_string(),
@@ -298,11 +290,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
         "new_thread.welcome_message".to_string(),
         DictionaryMessage::new("🎫 **Support thread created for {user}**\n\nThis thread has been created by staff. You can now communicate with the support team.")
             .with_description("Welcome message in the newly created thread"),
-    );
-    dict.messages.insert(
-        "new_thread.dm_notification".to_string(),
-        DictionaryMessage::new("🎫 **Support thread opened**\n\nA staff member has initiated a support conversation with you. You can now communicate with the support team.")
-            .with_description("DM notification sent to the user when a thread is created"),
     );
     dict.messages.insert(
         "new_thread.success_with_dm".to_string(),
@@ -1552,34 +1539,8 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("The bot is now in maintenance mode."),
     );
     dict.messages.insert(
-        "status.maintenance_mode_active_user".to_string(),
-        DictionaryMessage::new("🔧 The support system is currently undergoing maintenance. Your message could not be processed. Please try again later."),
-    );
-    dict.messages.insert(
         "status.maintenance_activity".to_string(),
         DictionaryMessage::new("🔧 Maintenance in progress"),
-    );
-    dict.messages.insert(
-        "category.prompt_title".to_string(),
-        DictionaryMessage::new("Choose a category"),
-    );
-    dict.messages.insert(
-        "category.prompt_message".to_string(),
-        DictionaryMessage::new("Please choose a category for your ticket. If you don't choose within {timeout_minutes} minutes, your ticket will be created in the default inbox."),
-    );
-    dict.messages.insert(
-        "category.default_button_label".to_string(),
-        DictionaryMessage::new("General"),
-    );
-    dict.messages.insert(
-        "category.selection_expired".to_string(),
-        DictionaryMessage::new(
-            "Selection window expired, your ticket was created in the default inbox.",
-        ),
-    );
-    dict.messages.insert(
-        "category.ticket_opened_in".to_string(),
-        DictionaryMessage::new("Your ticket has been opened in **{category}**."),
     );
     dict.messages.insert(
         "category.invalid_emoji".to_string(),

@@ -193,6 +193,8 @@ Errors returned by a command, a button or a form become a Notice in `errors/noti
 
 Only the person who caused the error sees it: it is private on slash commands, buttons and forms, and a reply to the command on text.
 
+A direct message that does not reach the team is an `Undelivered` (`errors/undelivered.rs`), which has its own Notice: a user never reads about commands, roles, settings or staff. Live messages, messages waiting for a category and recovered messages all go through `forward_to_ticket` or `send_to_thread`, and each of these paths tells the user once.
+
 ---
 
 ## API Architecture

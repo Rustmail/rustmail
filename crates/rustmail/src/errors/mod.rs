@@ -2,6 +2,7 @@ pub mod dictionary;
 pub mod handler;
 pub mod notice;
 pub mod types;
+pub mod undelivered;
 
 #[cfg(test)]
 mod tests;
@@ -12,6 +13,7 @@ pub use dictionary::*;
 pub use handler::*;
 pub use notice::*;
 pub use types::*;
+pub use undelivered::*;
 
 pub mod common {
     use super::*;

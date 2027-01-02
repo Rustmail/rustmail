@@ -3,7 +3,6 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
-use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use serenity::all::{
     ActionRowComponent, ChannelId, ComponentInteraction, Context, CreateChannel, GuildChannel,
@@ -100,30 +99,6 @@ pub async fn create_or_get_thread_for_user(
 }
 
 pub async fn create_channel(ctx: &Context, msg: &Message, config: &Config) -> ModmailResult<()> {
-    if !is_community_member(ctx, config, msg.author.id).await? {
-        refuse_user_outside_community(ctx, config, msg).await;
-        return Ok(());
-    }
-
-    const MAX_ATTACHMENT_SIZE: u32 = 8 * 1024 * 1024;
-    for attachment in &msg.attachments {
-        if attachment.size > MAX_ATTACHMENT_SIZE {
-            let _ = MessageBuilder::system_message(ctx, config)
-                .translated_content(
-                    "discord.attachment_too_large",
-                    None,
-                    Some(msg.author.id),
-                    None,
-                )
-                .await
-                .to_user(msg.author.id)
-                .send(true)
-                .await;
-
-            return Ok(());
-        }
-    }
-
     let (target_channel_id, _is_new_thread) =
         create_or_get_thread_for_user(ctx, config, msg.author.id, None, None).await?;
 
@@ -138,14 +113,6 @@ fn parse_thread_interaction(custom_id: &str) -> Option<String> {
     } else {
         None
     }
-}
-
-async fn refuse_user_outside_community(ctx: &Context, config: &Config, msg: &Message) {
-    let refusal = Notice::Refusal {
-        headline: Text::MessageDidNotReachTheTeam,
-        details: vec![Text::OnlyMembersCanOpenATicket],
-    };
-    reply_to(&ctx.http, config, msg, &refusal).await;
 }
 
 pub async fn handle_thread_modal_interaction(
@@ -206,12 +173,7 @@ async fn open_ticket_in_channel(
         .send(true)
         .await;
 
-    let _ = MessageBuilder::system_message(ctx, config)
-        .translated_content("new_thread.dm_notification", None, Some(user_id), None)
-        .await
-        .to_user(user_id)
-        .send(true)
-        .await;
+    tell_user_the_team_opened_a_ticket(&ctx.http, config, user_id).await;
 
     let mut params = HashMap::new();
     params.insert(

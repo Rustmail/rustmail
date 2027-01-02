@@ -3,6 +3,7 @@ use crate::prelude::config::*;
 use crate::prelude::db::*;
 use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
+use crate::prelude::notices::*;
 use crate::prelude::utils::*;
 use chrono::Utc;
 use serenity::all::{
@@ -10,48 +11,37 @@ use serenity::all::{
     CreateInteractionResponse, CreateInteractionResponseMessage, CreateMessage, Message, MessageId,
     ReactionType, RoleId, UserId,
 };
-use serenity::builder::{CreateActionRow, CreateButton};
 use sqlx::SqlitePool;
-use std::collections::HashMap;
 use std::sync::LazyLock;
 use tokio::time::{Duration, sleep};
 
-pub const CATEGORY_BUTTON_MAX_PER_ROW: usize = 5;
-pub const CATEGORY_BUTTON_MAX_ROWS: usize = 5;
+fn category_prompt(categories: &[TicketCategory], delay: Duration) -> Notice {
+    let category_button = |category: &TicketCategory| NoticeButton {
+        custom_id: format!("category:pick:{}", category.id),
+        label: Text::CategoryNamed {
+            name: category.name.clone(),
+        },
+        emoji: category.emoji.as_deref().and_then(parse_emoji),
+        style: ButtonStyle::Primary,
+    };
+    let general = NoticeButton {
+        custom_id: "category:default".to_string(),
+        label: Text::GeneralCategory,
+        emoji: None,
+        style: ButtonStyle::Secondary,
+    };
 
-#[expect(clippy::disallowed_methods, reason = "becomes a Notice in #653")]
-fn build_category_components(
-    categories: &[TicketCategory],
-    default_label: &str,
-) -> Vec<CreateActionRow> {
-    let mut buttons: Vec<CreateButton> = Vec::new();
-
-    for cat in categories.iter().take(CATEGORY_BUTTON_HARD_LIMIT) {
-        let mut btn = CreateButton::new(format!("category:pick:{}", cat.id))
-            .label(cat.name.clone())
-            .style(ButtonStyle::Primary);
-        if let Some(emoji) = cat.emoji.as_deref()
-            && let Some(react) = parse_emoji(emoji)
-        {
-            btn = btn.emoji(react);
-        }
-        buttons.push(btn);
+    Notice::Information {
+        headline: Text::WhatIsYourTicketAbout,
+        details: vec![Text::WithoutAChoice { delay }],
+        list: Vec::new(),
+        buttons: categories
+            .iter()
+            .take(CATEGORY_BUTTON_HARD_LIMIT)
+            .map(category_button)
+            .chain([general])
+            .collect(),
     }
-
-    buttons.push(
-        CreateButton::new("category:default")
-            .label(default_label.to_string())
-            .style(ButtonStyle::Secondary),
-    );
-
-    let mut rows: Vec<CreateActionRow> = Vec::new();
-    for chunk in buttons.chunks(CATEGORY_BUTTON_MAX_PER_ROW) {
-        if rows.len() >= CATEGORY_BUTTON_MAX_ROWS {
-            break;
-        }
-        rows.push(CreateActionRow::Buttons(chunk.to_vec()));
-    }
-    rows
 }
 
 fn parse_emoji(raw: &str) -> Option<ReactionType> {
@@ -62,75 +52,45 @@ fn parse_emoji(raw: &str) -> Option<ReactionType> {
     trimmed.parse::<ReactionType>().ok()
 }
 
-pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg: &Message) -> bool {
-    let pool = match &config.db_pool {
-        Some(p) => p,
-        None => return false,
-    };
+pub async fn hold_until_a_category_is_chosen(
+    ctx: &Context,
+    config: &Config,
+    pool: &SqlitePool,
+    msg: &Message,
+) -> ModmailResult<bool> {
+    let user_id = msg.author.id.get() as i64;
 
     let Some(settings) = ok_or_logged(get_category_settings(pool).await) else {
-        return false;
+        return Ok(false);
     };
     if !settings.enabled {
-        return false;
+        return Ok(false);
     }
 
-    if found_or_logged(get_pending_selection(msg.author.id.get() as i64, pool).await).is_some() {
-        match append_queued_message(msg.author.id.get() as i64, &msg.id.to_string(), pool).await {
-            Ok(_) => return true,
-            Err(err) => {
-                eprintln!(
-                    "failed to append queued message for user {} and message {}: {}",
-                    msg.author.id.get(),
-                    msg.id,
-                    err
-                );
-                return false;
-            }
+    if let Some(pending) = get_pending_selection(user_id, pool).await? {
+        append_queued_message(user_id, &msg.id.to_string(), pool).await?;
+        if pending.expires_at <= Utc::now().timestamp() {
+            schedule_category_timeout(ctx, config, user_id, pending.expires_at);
         }
+        return Ok(true);
     }
 
     let Some(categories) = ok_or_logged(list_enabled_categories(pool).await) else {
-        return false;
+        return Ok(false);
     };
     if categories.is_empty() {
-        return false;
+        return Ok(false);
     }
 
-    let timeout_minutes = (settings.selection_timeout_s / 60).max(1);
-    let mut params = HashMap::new();
-    params.insert("timeout_minutes".to_string(), timeout_minutes.to_string());
-
-    let default_label = get_translated_message(
-        config,
-        "category.default_button_label",
-        None,
-        Some(msg.author.id),
-        None,
-        None,
-    )
-    .await;
-
-    let components = build_category_components(&categories, &default_label);
-
-    let sent = MessageBuilder::system_message(ctx, config)
-        .translated_content(
-            "category.prompt_message",
-            Some(&params),
-            Some(msg.author.id),
-            None,
-        )
-        .await
-        .to_user(msg.author.id)
-        .components(components)
-        .send(true)
-        .await;
+    let delay = Duration::from_secs(settings.selection_timeout_s.max(0) as u64);
+    let notice = category_prompt(&categories, delay);
+    let sent = send_to_user(&ctx.http, config, msg.author.id, &notice).await;
 
     let prompt = match sent {
         Ok(m) => m,
         Err(e) => {
             eprintln!("Failed to send category prompt: {e:?}");
-            return false;
+            return Ok(false);
         }
     };
 
@@ -139,7 +99,7 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
     let dm_channel_id = prompt.channel_id.to_string();
 
     if let Err(e) = upsert_pending_selection(
-        msg.author.id.get() as i64,
+        user_id,
         &prompt.id.to_string(),
         &dm_channel_id,
         now,
@@ -150,11 +110,11 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
     .await
     {
         eprintln!("Failed to persist pending selection: {e:?}");
-        return false;
+        return Ok(false);
     }
 
-    schedule_category_timeout(ctx, config, msg.author.id.get() as i64, expires_at);
-    true
+    schedule_category_timeout(ctx, config, user_id, expires_at);
+    Ok(true)
 }
 
 /// One selection timeout per user id.
@@ -174,15 +134,14 @@ pub fn schedule_category_timeout(ctx: &Context, config: &Config, user_id: i64, e
             Some(p) => p,
             None => return,
         };
-        if let Some(pending) = found_or_logged(get_pending_selection(user_id, pool).await) {
-            if pending.expires_at <= Utc::now().timestamp() {
-                if let Err(e) =
-                    finalize_with_category(&ctx_clone, &config_clone, user_id, None).await
-                {
-                    eprintln!("Failed to finalize expired selection: {e:?}");
-                }
-            } else {
+        match get_pending_selection(user_id, pool).await {
+            Ok(None) => {}
+            Ok(Some(pending)) if pending.expires_at > Utc::now().timestamp() => {
                 schedule_category_timeout(&ctx_clone, &config_clone, user_id, pending.expires_at);
+            }
+            selection => {
+                ok_or_logged(selection);
+                finalize_with_category(&ctx_clone, &config_clone, user_id, None).await;
             }
         }
     });
@@ -193,21 +152,21 @@ pub async fn finalize_with_category(
     config: &Config,
     user_id: i64,
     category_id: Option<&str>,
-) -> ModmailResult<()> {
-    let pool = match &config.db_pool {
-        Some(p) => p,
-        None => return Ok(()),
+) {
+    let Some(pool) = &config.db_pool else {
+        return;
     };
 
     let user_mutex = get_thread_lock(config, user_id as u64);
     let _guard = user_mutex.lock().await;
 
     let delivery = open_ticket_with_waiting_messages(ctx, config, pool, user_id, category_id).await;
-    let cleared = delete_pending_selection(user_id, pool).await;
-    if delivery.is_err() {
-        tell_user_message_not_delivered(ctx, config, UserId::new(user_id as u64)).await;
+    ok_or_logged(delete_pending_selection(user_id, pool).await);
+    if let Err(error) = delivery {
+        let notice = Undelivered::from(error).notice();
+        let user = UserId::new(user_id as u64);
+        ok_or_logged(send_to_user(&ctx.http, config, user, &notice).await);
     }
-    delivery.and(cleared.map(drop))
 }
 
 async fn open_ticket_with_waiting_messages(
@@ -261,12 +220,7 @@ async fn open_ticket_with_waiting_messages(
 
     let dm_channel = ChannelId::new(pending.dm_channel_id.parse::<u64>().unwrap_or(0));
     let mut delivery = Ok(());
-    for message_id in pending
-        .queued_msg_ids
-        .iter()
-        .flat_map(|id| id.parse::<u64>())
-    {
-        let message_id = MessageId::new(message_id);
+    for message_id in pending.waiting_messages() {
         if let Err(e) =
             deliver_waiting_message(ctx, config, dm_channel, message_id, target_channel_id).await
         {
@@ -300,10 +254,10 @@ pub async fn handle_category_component_interaction(
     ctx: &Context,
     config: &Config,
     interaction: &ComponentInteraction,
-) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+) -> bool {
     let custom_id = &interaction.data.custom_id;
     if !custom_id.starts_with("category:") {
-        return Ok(false);
+        return false;
     }
 
     let _ = interaction
@@ -322,11 +276,11 @@ pub async fn handle_category_component_interaction(
     } else if let Some(rest) = custom_id.strip_prefix("category:pick:") {
         Some(rest.to_string())
     } else {
-        return Ok(true);
+        return true;
     };
 
-    finalize_with_category(ctx, config, user_id, category_id.as_deref()).await?;
-    Ok(true)
+    finalize_with_category(ctx, config, user_id, category_id.as_deref()).await;
+    true
 }
 
 #[expect(clippy::disallowed_methods, reason = "pings roles without any text")]
@@ -376,9 +330,7 @@ pub async fn hydrate_pending_category_selections(ctx: &Context, config: &Config)
     };
     for pending in list {
         if pending.expires_at <= Utc::now().timestamp() {
-            if let Err(e) = finalize_with_category(ctx, config, pending.user_id, None).await {
-                eprintln!("Failed to hydrate-finalize pending selection: {e:?}");
-            }
+            finalize_with_category(ctx, config, pending.user_id, None).await;
         } else {
             schedule_category_timeout(ctx, config, pending.user_id, pending.expires_at);
         }

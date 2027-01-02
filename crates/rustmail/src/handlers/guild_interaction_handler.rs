@@ -73,13 +73,8 @@ impl InteractionHandler {
         ctx: &Context,
         click: &mut ComponentInteraction,
     ) -> ModmailResult<()> {
-        match handle_category_component_interaction(ctx, &self.config, click).await {
-            Ok(true) => return Ok(()),
-            Ok(false) => {}
-            Err(error) => {
-                eprintln!("category interaction error: {error}");
-                return Ok(());
-            }
+        if handle_category_component_interaction(ctx, &self.config, click).await {
+            return Ok(());
         }
         handle_feature_component_interaction(ctx, &self.config, click)
             .await
@@ -176,9 +171,62 @@ impl EventHandler for InteractionHandler {
 
 #[cfg(test)]
 mod tests {
+    use crate::prelude::db::*;
     use crate::test_support::*;
+    use std::time::Duration;
+    use tokio::time::{sleep, timeout};
 
-    const CATEGORY_PROMPT: &str = "Please choose a category for your ticket. If you don't choose within 5 minutes, your ticket will be created in the default inbox.";
+    const CATEGORY_PROMPT: &str = "**What is your ticket about?**\nIf you do not choose within 5 minutes, your ticket opens in **General**.";
+
+    #[tokio::test]
+    async fn a_user_picks_a_category_with_buttons_in_the_language_of_the_server() {
+        let mut bot = Bot::start().await;
+        bot.config.language.default_language = "fr".to_string();
+        bot.offer_category("Paiement").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "bonjour").await;
+
+        let [prompt] = &bot.messages_sent_to(user_id)[..] else {
+            panic!("one prompt expected");
+        };
+        assert_eq!(
+            prompt["embeds"][0]["description"],
+            "**De quoi parle votre ticket ?**\nSi vous ne choisissez rien d'ici 5 minutes, votre ticket s'ouvre dans **Général**."
+        );
+        let buttons = prompt["components"][0]["components"].as_array();
+        let labels: Vec<_> = buttons.unwrap().iter().map(|b| &b["label"]).collect();
+        assert_eq!(labels, ["Paiement", "Général"]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_the_team_opened_a_ticket_with_them() {
+        for (language, text) in [
+            (
+                "en",
+                "The team opened a ticket with you.\n-# Write here to answer.",
+            ),
+            (
+                "fr",
+                "L'équipe a ouvert un ticket avec vous.\n-# Écrivez ici pour répondre.",
+            ),
+        ] {
+            let mut bot = Bot::start().await;
+            bot.config.language.default_language = language.to_string();
+            let user_id = bot.discord.add_member(&[]);
+            let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+            let staff = bot.discord.owner_id;
+            let form = "thread:create";
+            let field = "thread:create:user_id";
+
+            bot.receive_form_in(channel, staff, form, field, &user_id.to_string())
+                .await;
+
+            assert_eq!(bot.texts_sent_to(user_id), [text]);
+            bot.db.cleanup().await;
+        }
+    }
 
     #[tokio::test]
     async fn a_picked_category_opens_a_ticket_with_every_waiting_message() {
@@ -271,6 +319,55 @@ mod tests {
             [CATEGORY_PROMPT, WELCOME, NOT_DELIVERED]
         );
         bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_waiting_message_was_lost_when_the_database_fails() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        update_category_settings(true, 1, &bot.db.pool)
+            .await
+            .expect("short delay");
+        let user_id = bot.discord.add_member(&[]);
+        bot.receive_dm(user_id, "hello").await;
+
+        bot.db.pool.close().await;
+
+        until(|| bot.texts_sent_to(user_id).len() == 2).await;
+        assert_eq!(bot.texts_sent_to(user_id)[1..], [NOT_DELIVERED]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_message_sent_again_after_a_database_failure_reaches_the_team() {
+        let mut bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        update_category_settings(true, 1, &bot.db.pool)
+            .await
+            .expect("short delay");
+        let user_id = bot.discord.add_member(&[]);
+        bot.receive_dm(user_id, "hello").await;
+        bot.db.pool.close().await;
+        until(|| bot.texts_sent_to(user_id).len() == 2).await;
+
+        bot.reopen_database().await;
+        bot.receive_dm(user_id, "hello again").await;
+
+        until(|| !bot.discord.channels_in(bot.inbox).is_empty()).await;
+        let ticket = bot.discord.channels_in(bot.inbox)[0];
+        until(|| bot.texts_in(ticket).contains(&"hello again".to_string())).await;
+        bot.db.cleanup().await;
+    }
+
+    async fn until(reached: impl Fn() -> bool) {
+        let wait = async {
+            while !reached() {
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        timeout(Duration::from_secs(5), wait)
+            .await
+            .expect("never happened");
     }
 
     #[tokio::test]

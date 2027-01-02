@@ -322,8 +322,38 @@ pub fn write(text: &Text) -> String {
         Text::ChooseAnotherOrFreeUpSpace => {
             "Choisissez-en une autre, ou supprimez quelques-uns de ses salons.".to_string()
         }
+        Text::TheTeamOpenedATicket => "L'équipe a ouvert un ticket avec vous.".to_string(),
+        Text::WriteHereToAnswer => "Écrivez ici pour répondre.".to_string(),
+        Text::WhatIsYourTicketAbout => "De quoi parle votre ticket ?".to_string(),
+        Text::WithoutAChoice { delay } => format!(
+            "Si vous ne choisissez rien d'ici {}, votre ticket s'ouvre dans {}.",
+            duration(*delay),
+            bold(&write(&Text::GeneralCategory))
+        ),
+        Text::GeneralCategory => "Général".to_string(),
+        Text::CategoryNamed { name } => name.clone(),
         Text::MessageDidNotReachTheTeam => {
             "Votre message n'est pas parvenu à l'équipe.".to_string()
+        }
+        Text::SendItAgainOrGiveCode => {
+            "Renvoyez-le dans quelques minutes. Si cela se reproduit, donnez ce code à l'équipe."
+                .to_string()
+        }
+        Text::MessageNotSentDuringMaintenance => {
+            "Votre message n'a pas été envoyé : le support est en maintenance.".to_string()
+        }
+        Text::SendItAgainLater => "Renvoyez-le plus tard.".to_string(),
+        Text::MessageNotSentWithALargeFile { max_megabytes } => {
+            format!("Votre message n'a pas été envoyé : un fichier dépasse {max_megabytes} Mo.")
+        }
+        Text::SendASmallerFile => "Envoyez un fichier plus petit, ou un lien.".to_string(),
+        Text::MessageNotSentWithoutTextOrFile => {
+            "Votre message n'a pas été envoyé : il n'a ni texte ni fichier.".to_string()
+        }
+        Text::WriteWordsInstead => {
+            "Écrivez plutôt un texte. Les autocollants, les sondages et les messages \
+             transférés ne sont pas transmis."
+                .to_string()
         }
         Text::OnlyMembersCanOpenATicket => {
             "Seuls les membres du serveur peuvent ouvrir un ticket.".to_string()
