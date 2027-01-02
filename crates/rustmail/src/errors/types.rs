@@ -64,7 +64,7 @@ pub enum CommandError {
     SendDmFailed,
     AlertDoesNotExist,
     AlertAlreadySet,
-    InvalidReminderFormat,
+    TimeSkippedByClockChange,
     TicketAlreadyTaken,
     TicketAlreadyReleased,
     SnippetNotFound(String),
@@ -190,7 +190,9 @@ impl fmt::Display for CommandError {
             CommandError::SendDmFailed => write!(f, "Failed to send DM to user"),
             CommandError::AlertDoesNotExist => write!(f, "Alert does not exist"),
             CommandError::AlertAlreadySet => write!(f, "Alert already set"),
-            CommandError::InvalidReminderFormat => write!(f, "Invalid reminder format"),
+            CommandError::TimeSkippedByClockChange => {
+                write!(f, "The time of the reminder is skipped by a clock change")
+            }
             CommandError::TicketAlreadyTaken => write!(f, "Ticket already taken"),
             CommandError::Usage { key } => write!(f, "Usage: {}", key),
             CommandError::WrongUsage(error) => {

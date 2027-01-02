@@ -58,6 +58,10 @@ pub fn write(text: &Text) -> String {
         Text::SnippetContentTooLong => "The content is too long.".to_string(),
         Text::NoSubcommandNamed { name } => format!("There is no subcommand named {}.", code(name)),
         Text::NotUnderstood { typed } => format!("{} was not understood.", code(typed)),
+        Text::TimeSkippedByClockChange => {
+            "This time does not exist today, because the clocks change.".to_string()
+        }
+        Text::ChooseAnotherTime => "Choose another time.".to_string(),
         Text::NothingToSend => "There is nothing to send.".to_string(),
         Text::OneOf { choices } => alternatives(choices, "or"),
         Text::NothingOr { keyword } => format!("nothing, or {}", code(keyword)),

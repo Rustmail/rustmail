@@ -68,6 +68,10 @@ pub fn write(text: &Text) -> String {
             format!("Aucune sous-commande ne s'appelle {}.", code(name))
         }
         Text::NotUnderstood { typed } => format!("{} n'a pas été compris.", code(typed)),
+        Text::TimeSkippedByClockChange => {
+            "Cette heure n'existe pas aujourd'hui, à cause du changement d'heure.".to_string()
+        }
+        Text::ChooseAnotherTime => "Choisissez une autre heure.".to_string(),
         Text::NothingToSend => "Il n'y a rien à envoyer.".to_string(),
         Text::OneOf { choices } => alternatives(choices, "ou"),
         Text::NothingOr { keyword } => format!("rien, ou {}", code(keyword)),

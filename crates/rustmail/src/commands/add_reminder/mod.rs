@@ -127,7 +127,9 @@ impl AddReminderCommand {
 
         let now = Local::now().with_timezone(&config.bot.timezone);
         let trigger_time = next_occurrence(reminder.time, &now)
-            .ok_or(ModmailError::Command(CommandError::InvalidReminderFormat))?
+            .ok_or(ModmailError::Command(
+                CommandError::TimeSkippedByClockChange,
+            ))?
             .timestamp();
 
         let staff_guild = GuildId::new(config.bot.get_staff_guild_id());

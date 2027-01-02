@@ -89,6 +89,8 @@ pub enum Text {
         typed: String,
     },
     NothingToSend,
+    TimeSkippedByClockChange,
+    ChooseAnotherTime,
     OneOf {
         choices: &'static [&'static str],
     },

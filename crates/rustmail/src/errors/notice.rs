@@ -185,7 +185,9 @@ fn explain_command_error(error: &CommandError, surface: &Surface) -> Explanation
             key: "command.invalid_arguments",
             params: HashMap::from([("arguments".to_string(), typed.clone())]),
         },
-        CommandError::InvalidReminderFormat => usage("add_reminder.helper"),
+        CommandError::TimeSkippedByClockChange => {
+            refusal(Text::TimeSkippedByClockChange, Text::ChooseAnotherTime)
+        }
         CommandError::InvalidSnippetKeyFormat => usage("snippet.invalid_key_format"),
         CommandError::SnippetContentTooLong => usage("snippet.content_too_long"),
         CommandError::StatusIsMissing => usage("status.status_is_missing"),

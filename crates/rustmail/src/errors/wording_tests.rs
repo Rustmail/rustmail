@@ -386,10 +386,14 @@ async fn a_command_typed_wrongly_keeps_its_explanation() {
         "**✏️ Arguments requis manquants**",
     )
     .await;
+}
+
+#[tokio::test]
+async fn a_reminder_time_skipped_by_a_clock_change_is_refused() {
     assert_says(
-        CommandError::InvalidReminderFormat,
-        "**✏️ Incorrect format. Use : `!remind or !rem <HH:MM> [content]`**",
-        "**✏️ Format incorrect. Utilisation : `!remind ou !rem <HH:MM> [contenu du rappel]`**",
+        CommandError::TimeSkippedByClockChange,
+        "**🚫 This time does not exist today, because the clocks change.**\nChoose another time.",
+        "**🚫 Cette heure n'existe pas aujourd'hui, à cause du changement d'heure.**\nChoisissez une autre heure.",
     )
     .await;
 }
