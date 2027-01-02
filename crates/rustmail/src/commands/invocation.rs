@@ -3,9 +3,14 @@ use crate::prelude::config::*;
 use crate::prelude::errors::*;
 use crate::prelude::notices::*;
 use crate::prelude::utils::*;
-use serenity::all::{ChannelId, CommandInteraction, Context, GuildId, Message, User, UserId};
+use serenity::all::{ChannelId, CommandInteraction, Context, GuildId, Http, Message, User, UserId};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use tokio::time::sleep;
+
+const DEFAULT_ERROR_LIFETIME_SECONDS: u64 = 30;
 
 pub struct Invocation {
     ctx: Context,
@@ -165,7 +170,10 @@ impl Invocation {
                 send_private_followup(&self.ctx.http, config, &command.token, &notice).await;
             }
             Source::Text(message) => {
-                reply_to(&self.ctx.http, config, message, &notice).await;
+                let sent = reply_to(&self.ctx.http, config, message, &notice).await;
+                if let (Some(sent), Some(delay)) = (sent, lifetime_of(&notice, config)) {
+                    delete_later(self.ctx.http.clone(), sent, delay);
+                }
             }
         }
     }
@@ -178,4 +186,26 @@ impl Invocation {
             },
         }
     }
+}
+
+fn lifetime_of(notice: &Notice, config: &Config) -> Option<Duration> {
+    let settings = &config.error_handling;
+    let is_deleted =
+        settings.auto_delete_error_messages && matches!(notice, Notice::Refusal { .. });
+    is_deleted.then(|| {
+        Duration::from_secs(
+            settings
+                .error_message_ttl
+                .unwrap_or(DEFAULT_ERROR_LIFETIME_SECONDS),
+        )
+    })
+}
+
+fn delete_later(http: Arc<Http>, message: Message, delay: Duration) {
+    tokio::spawn(async move {
+        sleep(delay).await;
+        if let Err(error) = message.delete(&http).await {
+            eprintln!("Failed to delete an error message: {error}");
+        }
+    });
 }

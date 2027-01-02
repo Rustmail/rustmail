@@ -2,10 +2,12 @@ use crate::prelude::errors::*;
 use crate::prelude::utils::*;
 use crate::test_support::*;
 use serde_json::{Value, json};
-use serenity::all::HttpBuilder;
+use serenity::all::{ChannelId, HttpBuilder};
 use std::net::TcpListener;
 use std::process::Command;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
+use tokio::time::{sleep, timeout};
 
 const ORANGE: u32 = 0xe67e22;
 const RED: u32 = 0xed4245;
@@ -40,6 +42,16 @@ fn assert_unexpected(answer: &Value, description: &str) {
 fn show_snippet(name: &str) -> Value {
     let key = json!({ "name": "key", "type": 3, "value": name });
     json!([{ "name": "show", "type": 1, "options": [key] }])
+}
+
+async fn wait_until_empty(bot: &Bot, channel: ChannelId) {
+    timeout(Duration::from_secs(5), async {
+        while !bot.discord.written_messages_in(channel).is_empty() {
+            sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the answer is still there");
 }
 
 const COMMAND_DID_NOT_FINISH: &str = "**❌ Something went wrong, and the command did not finish.**\nTry again. If it happens again, give this code to the person who runs the bot.";
@@ -218,6 +230,41 @@ async fn a_text_command_is_refused_during_maintenance() {
     assert_eq!(
         embeds(&bot.discord.written_messages_in(channel)),
         [refusal(UNDER_MAINTENANCE)]
+    );
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_error_answering_a_text_command_stays_by_default() {
+    let mut bot = Bot::start().await;
+    bot.config.error_handling.error_message_ttl = Some(0);
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+
+    bot.receive_text_command(channel, "!snippet show refnd")
+        .await;
+    sleep(Duration::from_millis(50)).await;
+
+    assert_eq!(bot.discord.written_messages_in(channel).len(), 1);
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
+async fn only_refusals_are_deleted_when_error_messages_are_deleted_automatically() {
+    let mut bot = Bot::start().await;
+    bot.config.error_handling.auto_delete_error_messages = true;
+    bot.config.error_handling.error_message_ttl = Some(0);
+    let ticket = bot.open_ticket_with(unique_id()).await;
+    let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+
+    bot.db.pool.close().await;
+    bot.receive_text_command(ticket, "!take").await;
+    bot.receive_text_command(channel, "!help refnd").await;
+
+    wait_until_empty(&bot, channel).await;
+    sleep(Duration::from_millis(50)).await;
+    assert_unexpected(
+        &bot.discord.written_messages_in(ticket)[0],
+        COMMAND_DID_NOT_FINISH,
     );
     bot.db.cleanup().await;
 }
