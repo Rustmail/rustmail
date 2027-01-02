@@ -66,6 +66,9 @@ pub enum Text {
     NotAValidNumber {
         typed: String,
     },
+    NumberTooLow {
+        typed: String,
+    },
     NotAMemberOrRole {
         typed: String,
     },

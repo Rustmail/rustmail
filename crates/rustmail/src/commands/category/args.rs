@@ -50,7 +50,11 @@ static ANY_CATEGORY: Usage =
     Usage::new("category", &[Required(&SUBCOMMAND)]).only_on(Surfaces::TextOnly);
 static ANY_ROLES: Usage = Usage::new(
     "category roles",
-    &[Required(&ROLES_SUBCOMMAND), Required(&NAME)],
+    &[
+        Required(&ROLES_SUBCOMMAND),
+        Required(&NAME),
+        Optional(&ROLE),
+    ],
 )
 .only_on(Surfaces::TextOnly);
 pub static CATEGORY_CREATE: Usage = Usage::new(
@@ -143,18 +147,22 @@ pub fn parse_category_text(args: &str) -> ModmailResult<CategoryArgs> {
             rename(old_name, new_name)
         }
         "move" => {
-            let (name, position) = split_last(rest);
-            let name = CATEGORY_MOVE.given(name, &NAME)?;
-            let typed = CATEGORY_MOVE.given(position, &POSITION)?;
-            let position = typed
-                .parse()
-                .map_err(|_| CATEGORY_MOVE.wrong(&POSITION, Text::NotAValidNumber { typed }))?;
+            let number = |typed: &str| typed.parse().ok();
+            let not_a_number = |typed| Text::NotAValidNumber { typed };
+            let (name, position) =
+                name_then(&POSITION, number, not_a_number, rest, &CATEGORY_MOVE)?;
             Ok(CategoryArgs::Move { name, position })
         }
         "delete" | "remove" => delete(rest),
         "enable" => set_enabled(rest, true),
         "disable" => set_enabled(rest, false),
-        "timeout" => timeout(&CATEGORY_TIMEOUT.given(rest, &SECONDS)?),
+        "timeout" => {
+            let typed = CATEGORY_TIMEOUT.given(rest, &SECONDS)?;
+            let seconds = typed
+                .parse()
+                .map_err(|_| CATEGORY_TIMEOUT.wrong(&SECONDS, Text::NotAValidNumber { typed }))?;
+            timeout(seconds)
+        }
         "on" => Ok(CategoryArgs::Selection { enabled: true }),
         "off" => Ok(CategoryArgs::Selection { enabled: false }),
         "roles" => parse_roles_text(rest).map(CategoryArgs::Roles),
@@ -168,12 +176,8 @@ pub fn parse_category_text(args: &str) -> ModmailResult<CategoryArgs> {
 fn parse_roles_text(rest: &str) -> ModmailResult<RolesArgs> {
     let (subcommand, rest) = split_first(rest);
     let name_and_role = |usage: &'static Usage| {
-        let (name, role) = split_last(rest);
-        let name = usage.given(name, &NAME)?;
-        let typed = usage.given(role, &ROLE)?;
-        let role =
-            parse_role(&typed).ok_or_else(|| usage.wrong(&ROLE, Text::NotARole { typed }))?;
-        Ok((name, role))
+        let not_a_role = |typed| Text::NotARole { typed };
+        name_then(&ROLE, parse_role, not_a_role, rest, usage)
     };
     match subcommand {
         "" => Err(ANY_ROLES.missing(&ROLES_SUBCOMMAND)),
@@ -220,7 +224,7 @@ pub fn parse_category_slash(options: &SlashOptions) -> ModmailResult<CategoryArg
         ["timeout"] => options
             .integer("seconds")
             .ok_or_else(|| CATEGORY_TIMEOUT.missing(&SECONDS))
-            .and_then(|seconds| timeout(&seconds.to_string())),
+            .and_then(timeout),
         ["on"] => Ok(CategoryArgs::Selection { enabled: true }),
         ["off"] => Ok(CategoryArgs::Selection { enabled: false }),
         ["roles", subcommand] => {
@@ -259,10 +263,10 @@ fn create(
     emoji: Option<&str>,
 ) -> ModmailResult<CategoryArgs> {
     let typed = CATEGORY_CREATE.given(discord_id, &DISCORD_CATEGORY)?;
-    let name = CATEGORY_CREATE.given(name, &NAME)?;
     let discord_category_id = typed.parse().map_err(|_| {
         CATEGORY_CREATE.wrong(&DISCORD_CATEGORY, Text::NotADiscordCategoryId { typed })
     })?;
+    let name = CATEGORY_CREATE.given(name, &NAME)?;
     let optional = |value: Option<&str>| {
         value
             .map(str::trim)
@@ -299,16 +303,29 @@ fn set_enabled(name: &str, enabled: bool) -> ModmailResult<CategoryArgs> {
     Ok(CategoryArgs::SetEnabled { name, enabled })
 }
 
-fn timeout(typed: &str) -> ModmailResult<CategoryArgs> {
-    typed
-        .parse()
-        .ok()
-        .filter(|&seconds| seconds >= MIN_SELECTION_TIMEOUT_SECONDS)
-        .map(|seconds| CategoryArgs::Timeout { seconds })
-        .ok_or_else(|| {
-            let typed = typed.to_string();
-            CATEGORY_TIMEOUT.wrong(&SECONDS, Text::NotAValidNumber { typed })
-        })
+fn timeout(seconds: i64) -> ModmailResult<CategoryArgs> {
+    if seconds < MIN_SELECTION_TIMEOUT_SECONDS {
+        let typed = seconds.to_string();
+        return Err(CATEGORY_TIMEOUT.wrong(&SECONDS, Text::NumberTooLow { typed }));
+    }
+    Ok(CategoryArgs::Timeout { seconds })
+}
+
+fn name_then<T>(
+    last: &Argument,
+    parse: impl Fn(&str) -> Option<T>,
+    not_understood: impl Fn(String) -> Text,
+    typed: &str,
+    usage: &'static Usage,
+) -> ModmailResult<(String, T)> {
+    let (name, value) = split_last(typed);
+    if value.is_empty() && parse(name).is_some() {
+        return Err(usage.missing(&NAME));
+    }
+    let name = usage.given(name, &NAME)?;
+    let typed = usage.given(value, last)?;
+    let value = parse(&typed).ok_or_else(|| usage.wrong(last, not_understood(typed)))?;
+    Ok((name, value))
 }
 
 fn parse_role(raw: &str) -> Option<RoleId> {
@@ -378,6 +395,46 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_subcommand_lists_the_subcommands_of_the_help() {
+        let next_word_of_usages = |path: &str| {
+            let prefix = "!".to_string();
+            let surface = Surface::Text { prefix };
+            let mut words: Vec<String> = Vec::new();
+            for DescribedUsage { usage, .. } in Command::usages(&CategoryCommand) {
+                let usage = usage.on(&surface);
+                let following = usage.strip_prefix(path).unwrap_or_default();
+                let word = following.split_whitespace().next().map(str::to_string);
+                words.extend(word.filter(|word| !words.contains(word)));
+            }
+            words
+        };
+        for (typed, path) in [("", "!category "), ("roles", "!category roles ")] {
+            let Text::OneOf { choices } = usage_error(parse_category_text(typed)).expected else {
+                panic!("the subcommands are not listed");
+            };
+            assert_eq!(choices, next_word_of_usages(path));
+        }
+    }
+
+    #[test]
+    fn the_usage_shown_without_a_subcommand_fits_every_subcommand() {
+        let prefix = "!".to_string();
+        let surface = Surface::Text { prefix };
+
+        assert_eq!(
+            ANY_ROLES.on(&surface),
+            "!category roles <subcommand> <name> [role]"
+        );
+        for usage in [&ANY_CATEGORY, &ANY_ROLES] {
+            for language in [Language::English, Language::French] {
+                let example = usage.example_on(&surface, language);
+                let typed = example.strip_prefix("!category ").unwrap();
+                assert!(parse_category_text(typed).is_ok(), "{example}");
+            }
+        }
+    }
+
+    #[test]
     fn text_create_errors() {
         for (typed, problem) in [
             ("create", "The argument `discord_category_id` is missing."),
@@ -389,6 +446,10 @@ mod tests {
             (
                 "create abc Billing",
                 "`abc` is not the ID of a Discord category.",
+            ),
+            (
+                "create Billing",
+                "`Billing` is not the ID of a Discord category.",
             ),
         ] {
             assert_eq!(told(parse_category_text(typed)), problem);
@@ -411,6 +472,7 @@ mod tests {
         for (typed, problem) in [
             ("move", "The argument `name` is missing."),
             ("move Billing", "The argument `position` is missing."),
+            ("move 2", "The argument `name` is missing."),
             ("move Billing first", "`first` is not a valid number."),
         ] {
             assert_eq!(told(parse_category_text(typed)), problem);
@@ -440,7 +502,11 @@ mod tests {
     fn a_timeout_has_a_lower_limit() {
         let too_short = || parse_category_text("timeout 10");
 
-        assert_eq!(told(too_short()), "`10` is not a valid number.");
+        assert_eq!(told(too_short()), "`10` is too low.");
+        assert_eq!(
+            told(parse_category_text("timeout soon")),
+            "`soon` is not a valid number."
+        );
         assert_eq!(
             usage_error(too_short())
                 .expected
@@ -473,6 +539,7 @@ mod tests {
             ("roles nope", "There is no subcommand named `nope`."),
             ("roles add", "The argument `name` is missing."),
             ("roles add Billing", "The argument `role` is missing."),
+            ("roles add <@&7>", "The argument `name` is missing."),
             ("roles remove Billing support", "`support` is not a role."),
             ("roles clear", "The argument `name` is missing."),
         ] {
@@ -521,9 +588,6 @@ mod tests {
         let timeout = SlashOptions::default()
             .with_subcommand(&["timeout"])
             .with("seconds", OptionValue::Integer(5));
-        assert_eq!(
-            told(parse_category_slash(&timeout)),
-            "`5` is not a valid number."
-        );
+        assert_eq!(told(parse_category_slash(&timeout)), "`5` is too low.");
     }
 }

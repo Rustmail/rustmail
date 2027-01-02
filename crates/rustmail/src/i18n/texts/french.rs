@@ -51,6 +51,7 @@ pub fn write(text: &Text) -> String {
         Text::OnlyOneDuration => "Une seule durée peut être donnée.".to_string(),
         Text::NotATime { typed } => format!("{} n'est pas une heure.", code(typed)),
         Text::NotAValidNumber { typed } => format!("{} n'est pas un nombre valide.", code(typed)),
+        Text::NumberTooLow { typed } => format!("{} est trop petit.", code(typed)),
         Text::NotAMemberOrRole { typed } => {
             format!("{} n'est ni un membre ni un rôle.", code(typed))
         }
@@ -411,26 +412,26 @@ pub fn write(text: &Text) -> String {
         Text::DeletesACategory => "Supprime une catégorie.".to_string(),
         Text::OffersACategory => "Propose une catégorie aux utilisateurs.".to_string(),
         Text::StopsOfferingACategory => {
-            "Ne propose plus une catégorie aux utilisateurs.".to_string()
+            "Arrête de proposer une catégorie aux utilisateurs.".to_string()
         }
         Text::LimitsTheChoiceTime => {
             "Règle le temps laissé aux utilisateurs pour choisir une catégorie.".to_string()
         }
         Text::AsksForACategory => "Demande aux utilisateurs de choisir une catégorie.".to_string(),
         Text::StopsAskingForACategory => {
-            "Ne demande plus aux utilisateurs de choisir une catégorie.".to_string()
+            "Arrête de demander aux utilisateurs de choisir une catégorie.".to_string()
         }
         Text::PingsARoleForACategory => {
             "Mentionne un rôle quand un ticket s'ouvre dans une catégorie.".to_string()
         }
         Text::StopsPingingARoleForACategory => {
-            "Ne mentionne plus un rôle quand un ticket s'ouvre dans une catégorie.".to_string()
+            "Arrête de mentionner un rôle à l'ouverture des tickets d'une catégorie.".to_string()
         }
         Text::ListsTheRolesOfACategory => {
             "Liste les rôles mentionnés pour une catégorie.".to_string()
         }
         Text::RemovesTheRolesOfACategory => {
-            "Ne mentionne plus aucun rôle pour une catégorie.".to_string()
+            "Arrête de mentionner tous les rôles d'une catégorie.".to_string()
         }
         Text::Commands => "Commandes".to_string(),
         Text::SameNameOnBothSurfaces => {

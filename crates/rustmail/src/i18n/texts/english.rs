@@ -46,6 +46,7 @@ pub fn write(text: &Text) -> String {
         Text::OnlyOneDuration => "Only one duration can be given.".to_string(),
         Text::NotATime { typed } => format!("{} is not a time.", code(typed)),
         Text::NotAValidNumber { typed } => format!("{} is not a valid number.", code(typed)),
+        Text::NumberTooLow { typed } => format!("{} is too low.", code(typed)),
         Text::NotAMemberOrRole { typed } => format!("{} is not a member or a role.", code(typed)),
         Text::NotARole { typed } => format!("{} is not a role.", code(typed)),
         Text::NotADiscordCategoryId { typed } => {
