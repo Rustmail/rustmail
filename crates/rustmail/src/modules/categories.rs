@@ -11,48 +11,37 @@ use serenity::all::{
     CreateInteractionResponse, CreateInteractionResponseMessage, CreateMessage, Message, MessageId,
     ReactionType, RoleId, UserId,
 };
-use serenity::builder::{CreateActionRow, CreateButton};
 use sqlx::SqlitePool;
-use std::collections::HashMap;
 use std::sync::LazyLock;
 use tokio::time::{Duration, sleep};
 
-pub const CATEGORY_BUTTON_MAX_PER_ROW: usize = 5;
-pub const CATEGORY_BUTTON_MAX_ROWS: usize = 5;
+fn category_prompt(categories: &[TicketCategory], delay: Duration) -> Notice {
+    let category_button = |category: &TicketCategory| NoticeButton {
+        custom_id: format!("category:pick:{}", category.id),
+        label: Text::WordsOfTheOwner {
+            words: category.name.clone(),
+        },
+        emoji: category.emoji.as_deref().and_then(parse_emoji),
+        style: ButtonStyle::Primary,
+    };
+    let general = NoticeButton {
+        custom_id: "category:default".to_string(),
+        label: Text::GeneralCategory,
+        emoji: None,
+        style: ButtonStyle::Secondary,
+    };
 
-#[expect(clippy::disallowed_methods, reason = "becomes a Notice in #653")]
-fn build_category_components(
-    categories: &[TicketCategory],
-    default_label: &str,
-) -> Vec<CreateActionRow> {
-    let mut buttons: Vec<CreateButton> = Vec::new();
-
-    for cat in categories.iter().take(CATEGORY_BUTTON_HARD_LIMIT) {
-        let mut btn = CreateButton::new(format!("category:pick:{}", cat.id))
-            .label(cat.name.clone())
-            .style(ButtonStyle::Primary);
-        if let Some(emoji) = cat.emoji.as_deref()
-            && let Some(react) = parse_emoji(emoji)
-        {
-            btn = btn.emoji(react);
-        }
-        buttons.push(btn);
+    Notice::Information {
+        headline: Text::WhatIsYourTicketAbout,
+        details: vec![Text::WithoutAChoice { delay }],
+        list: Vec::new(),
+        buttons: categories
+            .iter()
+            .take(CATEGORY_BUTTON_HARD_LIMIT)
+            .map(category_button)
+            .chain([general])
+            .collect(),
     }
-
-    buttons.push(
-        CreateButton::new("category:default")
-            .label(default_label.to_string())
-            .style(ButtonStyle::Secondary),
-    );
-
-    let mut rows: Vec<CreateActionRow> = Vec::new();
-    for chunk in buttons.chunks(CATEGORY_BUTTON_MAX_PER_ROW) {
-        if rows.len() >= CATEGORY_BUTTON_MAX_ROWS {
-            break;
-        }
-        rows.push(CreateActionRow::Buttons(chunk.to_vec()));
-    }
-    rows
 }
 
 fn parse_emoji(raw: &str) -> Option<ReactionType> {
@@ -98,34 +87,9 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
         return false;
     }
 
-    let timeout_minutes = (settings.selection_timeout_s / 60).max(1);
-    let mut params = HashMap::new();
-    params.insert("timeout_minutes".to_string(), timeout_minutes.to_string());
-
-    let default_label = get_translated_message(
-        config,
-        "category.default_button_label",
-        None,
-        Some(msg.author.id),
-        None,
-        None,
-    )
-    .await;
-
-    let components = build_category_components(&categories, &default_label);
-
-    let sent = MessageBuilder::system_message(ctx, config)
-        .translated_content(
-            "category.prompt_message",
-            Some(&params),
-            Some(msg.author.id),
-            None,
-        )
-        .await
-        .to_user(msg.author.id)
-        .components(components)
-        .send(true)
-        .await;
+    let delay = Duration::from_secs(settings.selection_timeout_s.max(0) as u64);
+    let notice = category_prompt(&categories, delay);
+    let sent = send_to_user(&ctx.http, config, msg.author.id, &notice).await;
 
     let prompt = match sent {
         Ok(m) => m,

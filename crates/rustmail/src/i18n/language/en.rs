@@ -1548,28 +1548,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("🔧 Maintenance in progress"),
     );
     dict.messages.insert(
-        "category.prompt_title".to_string(),
-        DictionaryMessage::new("Choose a category"),
-    );
-    dict.messages.insert(
-        "category.prompt_message".to_string(),
-        DictionaryMessage::new("Please choose a category for your ticket. If you don't choose within {timeout_minutes} minutes, your ticket will be created in the default inbox."),
-    );
-    dict.messages.insert(
-        "category.default_button_label".to_string(),
-        DictionaryMessage::new("General"),
-    );
-    dict.messages.insert(
-        "category.selection_expired".to_string(),
-        DictionaryMessage::new(
-            "Selection window expired, your ticket was created in the default inbox.",
-        ),
-    );
-    dict.messages.insert(
-        "category.ticket_opened_in".to_string(),
-        DictionaryMessage::new("Your ticket has been opened in **{category}**."),
-    );
-    dict.messages.insert(
         "category.invalid_emoji".to_string(),
         DictionaryMessage::new("Invalid emoji."),
     );

@@ -173,7 +173,29 @@ impl EventHandler for InteractionHandler {
 mod tests {
     use crate::test_support::*;
 
-    const CATEGORY_PROMPT: &str = "Please choose a category for your ticket. If you don't choose within 5 minutes, your ticket will be created in the default inbox.";
+    const CATEGORY_PROMPT: &str = "**What is your ticket about?**\nIf you do not choose within 5 minutes, your ticket is sent as **General**.";
+
+    #[tokio::test]
+    async fn a_user_picks_a_category_with_buttons_in_the_language_of_the_server() {
+        let mut bot = Bot::start().await;
+        bot.config.language.default_language = "fr".to_string();
+        bot.offer_category("Paiement").await;
+        let user_id = bot.discord.add_member(&[]);
+
+        bot.receive_dm(user_id, "bonjour").await;
+
+        let [prompt] = &bot.messages_sent_to(user_id)[..] else {
+            panic!("one prompt expected");
+        };
+        assert_eq!(
+            prompt["embeds"][0]["description"],
+            "**De quoi parle votre ticket ?**\nSi vous ne choisissez rien d'ici 5 minutes, votre ticket est envoyé dans **Général**."
+        );
+        let buttons = prompt["components"][0]["components"].as_array();
+        let labels: Vec<_> = buttons.unwrap().iter().map(|b| &b["label"]).collect();
+        assert_eq!(labels, ["Paiement", "Général"]);
+        bot.db.cleanup().await;
+    }
 
     #[tokio::test]
     async fn a_picked_category_opens_a_ticket_with_every_waiting_message() {

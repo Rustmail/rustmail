@@ -297,6 +297,14 @@ pub fn write(text: &Text) -> String {
         Text::ChooseAnotherOrFreeUpSpace => {
             "Choose another one, or delete some of its channels.".to_string()
         }
+        Text::WhatIsYourTicketAbout => "What is your ticket about?".to_string(),
+        Text::WithoutAChoice { delay } => format!(
+            "If you do not choose within {}, your ticket is sent as {}.",
+            duration(*delay),
+            bold(&write(&Text::GeneralCategory))
+        ),
+        Text::GeneralCategory => "General".to_string(),
+        Text::WordsOfTheOwner { words } => words.clone(),
         Text::MessageDidNotReachTheTeam => "Your message did not reach the team.".to_string(),
         Text::SendItAgainOrGiveCode => {
             "Send it again in a few minutes. If it happens again, give this code to the team."

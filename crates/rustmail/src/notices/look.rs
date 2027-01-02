@@ -200,9 +200,13 @@ fn button_rows(buttons: &[NoticeButton], language: Language) -> Vec<CreateAction
     let buttons: Vec<_> = buttons
         .iter()
         .map(|button| {
-            CreateButton::new(&button.custom_id)
+            let labelled = CreateButton::new(&button.custom_id)
                 .label(button.label.in_language(language))
-                .style(button.style)
+                .style(button.style);
+            match &button.emoji {
+                Some(emoji) => labelled.emoji(emoji.clone()),
+                None => labelled,
+            }
         })
         .collect();
     buttons

@@ -289,6 +289,14 @@ pub enum Text {
     CheckTheDiscordCategory,
     DiscordCategoryIsFull,
     ChooseAnotherOrFreeUpSpace,
+    WhatIsYourTicketAbout,
+    WithoutAChoice {
+        delay: Duration,
+    },
+    GeneralCategory,
+    WordsOfTheOwner {
+        words: String,
+    },
     MessageDidNotReachTheTeam,
     SendItAgainOrGiveCode,
     MessageNotSentDuringMaintenance,

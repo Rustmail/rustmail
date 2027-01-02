@@ -1,5 +1,5 @@
 use crate::prelude::i18n::*;
-use serenity::all::ButtonStyle;
+use serenity::all::{ButtonStyle, ReactionType};
 
 mod look;
 mod send;
@@ -51,5 +51,6 @@ pub enum Notice {
 pub struct NoticeButton {
     pub custom_id: String,
     pub label: Text,
+    pub emoji: Option<ReactionType>,
     pub style: ButtonStyle,
 }

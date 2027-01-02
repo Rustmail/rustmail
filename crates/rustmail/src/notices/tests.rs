@@ -144,6 +144,7 @@ fn an_information_with_buttons_is_a_grey_embed_with_translated_labels() {
             buttons: vec![NoticeButton {
                 custom_id: "logs:next".to_string(),
                 label: Text::NextPage,
+                emoji: None,
                 style: ButtonStyle::Primary,
             }],
         },
@@ -216,6 +217,7 @@ fn a_warning_can_ask_what_to_do_with_buttons() {
     let choice = |custom_id: &str, label, style| NoticeButton {
         custom_id: custom_id.to_string(),
         label,
+        emoji: None,
         style,
     };
 

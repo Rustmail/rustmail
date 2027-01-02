@@ -322,6 +322,14 @@ pub fn write(text: &Text) -> String {
         Text::ChooseAnotherOrFreeUpSpace => {
             "Choisissez-en une autre, ou supprimez quelques-uns de ses salons.".to_string()
         }
+        Text::WhatIsYourTicketAbout => "De quoi parle votre ticket ?".to_string(),
+        Text::WithoutAChoice { delay } => format!(
+            "Si vous ne choisissez rien d'ici {}, votre ticket est envoyé dans {}.",
+            duration(*delay),
+            bold(&write(&Text::GeneralCategory))
+        ),
+        Text::GeneralCategory => "Général".to_string(),
+        Text::WordsOfTheOwner { words } => words.clone(),
         Text::MessageDidNotReachTheTeam => {
             "Votre message n'est pas parvenu à l'équipe.".to_string()
         }
