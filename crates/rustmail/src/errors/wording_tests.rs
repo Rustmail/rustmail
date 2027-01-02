@@ -4,6 +4,7 @@ use crate::prelude::errors::*;
 use crate::prelude::i18n::*;
 use crate::prelude::notices::*;
 use crate::test_support::*;
+use regex::Regex;
 use serde_json::{Value, json};
 use serenity::all::{ChannelId, RoleId};
 use std::sync::Arc;
@@ -425,4 +426,58 @@ async fn the_cause_of_an_unexpected_error_never_reaches_discord() {
             assert!(!embed.to_string().contains(CAUSE));
         }
     }
+}
+
+fn assert_tells_the_user(undelivered: Undelivered, colour: u32, english: &str, french: &str) {
+    const NEVER_SHOWN_TO_USERS: &str = r"(?i)\b(commands?|commandes?|roles?|rôles?|settings?|config\w*|réglages?|staff)\b|[!/][a-z]";
+    let never_shown = Regex::new(NEVER_SHOWN_TO_USERS).expect("pattern");
+    for (language, text) in [(Language::English, english), (Language::French, french)] {
+        let embed = look_of(&undelivered.notice(), language);
+        assert_eq!(embed["description"], json!(text), "{undelivered:?}");
+        assert_eq!(embed["color"], json!(colour), "{undelivered:?}");
+        assert!(!never_shown.is_match(text), "{text}");
+    }
+}
+
+#[test]
+fn a_user_reads_why_their_message_was_refused() {
+    assert_tells_the_user(
+        Undelivered::UnderMaintenance,
+        ORANGE,
+        "**🚫 Your message was not sent: support is under maintenance.**\nSend it again later.",
+        "**🚫 Votre message n'a pas été envoyé : le support est en maintenance.**\nRenvoyez-le plus tard.",
+    );
+    assert_tells_the_user(
+        Undelivered::OutsideTheCommunity,
+        ORANGE,
+        "**🚫 Your message did not reach the team.**\nOnly members of the server can open a ticket.",
+        "**🚫 Votre message n'est pas parvenu à l'équipe.**\nSeuls les membres du serveur peuvent ouvrir un ticket.",
+    );
+    assert_tells_the_user(
+        Undelivered::FileTooLarge { max_megabytes: 8 },
+        ORANGE,
+        "**🚫 Your message was not sent: a file is over 8 MB.**\nSend a smaller file, or a link to it.",
+        "**🚫 Votre message n'a pas été envoyé : un fichier dépasse 8 Mo.**\nEnvoyez un fichier plus petit, ou un lien.",
+    );
+    assert_tells_the_user(
+        Undelivered::NeitherTextNorFile,
+        ORANGE,
+        "**🚫 Your message was not sent: it has no text and no file.**\nWrite some text instead. Stickers, polls and forwarded messages are not passed on.",
+        "**🚫 Votre message n'a pas été envoyé : il n'a ni texte ni fichier.**\nÉcrivez plutôt un texte. Les autocollants, les sondages et les messages transférés ne sont pas transmis.",
+    );
+}
+
+#[test]
+fn a_user_never_reads_why_rustmail_failed() {
+    let cause = "Missing Permissions".to_string();
+    let undelivered = || Undelivered::Failed(DiscordError::ApiError(cause.clone()).into());
+
+    assert_tells_the_user(
+        undelivered(),
+        RED,
+        "**❌ Your message did not reach the team.**\nSend it again in a few minutes. If it happens again, give this code to the team.",
+        "**❌ Votre message n'est pas parvenu à l'équipe.**\nRenvoyez-le dans quelques minutes. Si cela se reproduit, donnez ce code à l'équipe.",
+    );
+    let embed = look_of(&undelivered().notice(), Language::English);
+    assert!(!embed.to_string().contains(&cause));
 }
