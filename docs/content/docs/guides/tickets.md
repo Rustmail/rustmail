@@ -343,7 +343,9 @@ In the last case the user also gets a reference code. The cause is printed next 
 
 ## Message Recovery
 
-If the bot goes offline, users may send messages that aren't immediately processed. Rustmail automatically recovers these messages, with their files, when restarting. Only messages of users who already have an open ticket can be recovered. A user whose message can't be recovered is [told so](#messages-that-are-not-delivered).
+If the bot goes offline, users may send messages that aren't immediately processed. Rustmail automatically recovers these messages, with their files, when restarting. If one of them can't be delivered, its user is [told so](#messages-that-are-not-delivered).
+
+Only messages of users who have an open ticket, or who were choosing a category, can be recovered. Discord does not tell the bot that anyone else wrote while it was offline: these users get no answer and have to write again.
 
 Manual recovery:
 ```
