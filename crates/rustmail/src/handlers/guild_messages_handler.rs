@@ -89,7 +89,7 @@ async fn manage_incoming_message(
         if !is_community_member(ctx, config, msg.author.id).await? {
             return Err(Undelivered::OutsideTheCommunity);
         }
-        if maybe_start_category_selection(ctx, config, msg).await {
+        if ask_for_a_category(ctx, config, pool, msg).await? {
             drop(guard);
             return Ok(());
         }

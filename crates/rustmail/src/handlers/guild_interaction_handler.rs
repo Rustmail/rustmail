@@ -171,7 +171,10 @@ impl EventHandler for InteractionHandler {
 
 #[cfg(test)]
 mod tests {
+    use crate::prelude::db::*;
     use crate::test_support::*;
+    use std::time::Duration;
+    use tokio::time::{sleep, timeout};
 
     const CATEGORY_PROMPT: &str = "**What is your ticket about?**\nIf you do not choose within 5 minutes, your ticket is sent as **General**.";
 
@@ -315,6 +318,30 @@ mod tests {
             bot.texts_sent_to(user_id),
             [CATEGORY_PROMPT, WELCOME, NOT_DELIVERED]
         );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_waiting_message_was_lost_when_the_database_fails() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        update_category_settings(true, 1, &bot.db.pool)
+            .await
+            .expect("short delay");
+        let user_id = bot.discord.add_member(&[]);
+        bot.receive_dm(user_id, "hello").await;
+
+        bot.db.pool.close().await;
+
+        let told = async {
+            while bot.texts_sent_to(user_id).len() < 2 {
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        timeout(Duration::from_secs(5), told)
+            .await
+            .expect("the User was told nothing");
+        assert_eq!(bot.texts_sent_to(user_id)[1..], [NOT_DELIVERED]);
         bot.db.cleanup().await;
     }
 

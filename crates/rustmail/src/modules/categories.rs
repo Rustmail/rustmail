@@ -52,39 +52,31 @@ fn parse_emoji(raw: &str) -> Option<ReactionType> {
     trimmed.parse::<ReactionType>().ok()
 }
 
-pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg: &Message) -> bool {
-    let pool = match &config.db_pool {
-        Some(p) => p,
-        None => return false,
-    };
+pub async fn ask_for_a_category(
+    ctx: &Context,
+    config: &Config,
+    pool: &SqlitePool,
+    msg: &Message,
+) -> ModmailResult<bool> {
+    let user_id = msg.author.id.get() as i64;
 
     let Some(settings) = ok_or_logged(get_category_settings(pool).await) else {
-        return false;
+        return Ok(false);
     };
     if !settings.enabled {
-        return false;
+        return Ok(false);
     }
 
-    if found_or_logged(get_pending_selection(msg.author.id.get() as i64, pool).await).is_some() {
-        match append_queued_message(msg.author.id.get() as i64, &msg.id.to_string(), pool).await {
-            Ok(_) => return true,
-            Err(err) => {
-                eprintln!(
-                    "failed to append queued message for user {} and message {}: {}",
-                    msg.author.id.get(),
-                    msg.id,
-                    err
-                );
-                return false;
-            }
-        }
+    if get_pending_selection(user_id, pool).await?.is_some() {
+        append_queued_message(user_id, &msg.id.to_string(), pool).await?;
+        return Ok(true);
     }
 
     let Some(categories) = ok_or_logged(list_enabled_categories(pool).await) else {
-        return false;
+        return Ok(false);
     };
     if categories.is_empty() {
-        return false;
+        return Ok(false);
     }
 
     let delay = Duration::from_secs(settings.selection_timeout_s.max(0) as u64);
@@ -95,7 +87,7 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
         Ok(m) => m,
         Err(e) => {
             eprintln!("Failed to send category prompt: {e:?}");
-            return false;
+            return Ok(false);
         }
     };
 
@@ -104,7 +96,7 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
     let dm_channel_id = prompt.channel_id.to_string();
 
     if let Err(e) = upsert_pending_selection(
-        msg.author.id.get() as i64,
+        user_id,
         &prompt.id.to_string(),
         &dm_channel_id,
         now,
@@ -115,11 +107,11 @@ pub async fn maybe_start_category_selection(ctx: &Context, config: &Config, msg:
     .await
     {
         eprintln!("Failed to persist pending selection: {e:?}");
-        return false;
+        return Ok(false);
     }
 
-    schedule_category_timeout(ctx, config, msg.author.id.get() as i64, expires_at);
-    true
+    schedule_category_timeout(ctx, config, user_id, expires_at);
+    Ok(true)
 }
 
 /// One selection timeout per user id.
@@ -139,11 +131,13 @@ pub fn schedule_category_timeout(ctx: &Context, config: &Config, user_id: i64, e
             Some(p) => p,
             None => return,
         };
-        if let Some(pending) = found_or_logged(get_pending_selection(user_id, pool).await) {
-            if pending.expires_at <= Utc::now().timestamp() {
-                finalize_with_category(&ctx_clone, &config_clone, user_id, None).await;
-            } else {
+        match get_pending_selection(user_id, pool).await {
+            Ok(None) => {}
+            Ok(Some(pending)) if pending.expires_at > Utc::now().timestamp() => {
                 schedule_category_timeout(&ctx_clone, &config_clone, user_id, pending.expires_at);
+            }
+            Ok(Some(_)) | Err(_) => {
+                finalize_with_category(&ctx_clone, &config_clone, user_id, None).await;
             }
         }
     });
