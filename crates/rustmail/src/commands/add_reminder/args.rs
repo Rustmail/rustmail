@@ -60,7 +60,9 @@ pub fn parse_remind_text(args: &str) -> ModmailResult<RemindArgs> {
         _ => None,
     };
     if let Some((subscription, usage)) = subscription {
-        let role = RoleQuery::parse(rest).ok_or_else(|| usage.missing(&ROLE))?;
+        let typed = usage.given(rest, &ROLE)?;
+        let role =
+            RoleQuery::parse(&typed).ok_or_else(|| usage.wrong(&ROLE, Text::NotARole { typed }))?;
         return Ok(RemindArgs::Subscription(ReminderSubscriptionArgs {
             subscription,
             role,
@@ -89,13 +91,8 @@ pub fn parse_remind_slash(options: &SlashOptions) -> ModmailResult<RemindArgs> {
 }
 
 fn time(typed: &str, usage: &'static Usage) -> ModmailResult<NaiveTime> {
-    if typed.is_empty() {
-        return Err(usage.missing(&TIME));
-    }
-    parse_reminder_time(typed).ok_or_else(|| {
-        let typed = typed.to_string();
-        usage.wrong(&TIME, Text::NotATime { typed })
-    })
+    let typed = usage.given(typed, &TIME)?;
+    parse_reminder_time(&typed).ok_or_else(|| usage.wrong(&TIME, Text::NotATime { typed }))
 }
 
 pub fn parse_reminder_time(raw: &str) -> Option<NaiveTime> {
@@ -202,6 +199,18 @@ mod tests {
         for raw in ["24:00", "12:60", "12:5", "123:00", "12", "ab:cd", "-1:00"] {
             assert_eq!(parse_reminder_time(raw), None, "{raw:?}");
         }
+    }
+
+    #[test]
+    fn an_unreadable_role_is_not_a_missing_one() {
+        assert_eq!(
+            told(parse_remind_text("subscribe <@&nope>")),
+            "`<@&nope>` is not a role."
+        );
+        assert_eq!(
+            told(parse_remind_text("unsubscribe")),
+            "The argument `role` is missing."
+        );
     }
 
     #[test]
