@@ -323,33 +323,81 @@ pub fn write(text: &Text) -> String {
         Text::OnlyMembersCanOpenATicket => {
             "Seuls les membres du serveur peuvent ouvrir un ticket.".to_string()
         }
-        Text::TakesThisTicket => "Prend en charge ce ticket. Son salon prend votre nom.".to_string(),
-        Text::ReleasesThisTicket => "Libère ce ticket, pour que quelqu'un d'autre le prenne en charge.".to_string(),
-        Text::ShowsTheResponseTime => "Affiche le temps de réponse du bot et de Discord.".to_string(),
+        Text::TakesThisTicket => {
+            "Prend en charge ce ticket. Son salon prend votre nom.".to_string()
+        }
+        Text::ReleasesThisTicket => {
+            "Libère ce ticket, pour que quelqu'un d'autre le prenne en charge.".to_string()
+        }
+        Text::ShowsTheResponseTime => {
+            "Affiche le temps de réponse du bot et de Discord.".to_string()
+        }
         Text::ShowsTheVersion => "Affiche la version de Rustmail.".to_string(),
         Text::ShowsTheUserId => "Affiche l'identifiant de l'utilisateur de ce ticket.".to_string(),
-        Text::RecoversMissedMessages => "Ajoute à leurs tickets les messages que le bot a manqués. Le bot le fait aussi à son démarrage.".to_string(),
-        Text::DeletesALeftoverChannel => "Supprime le salon d'un ticket dont l'utilisateur a quitté le serveur, ou un salon resté dans la catégorie de réception.".to_string(),
+        Text::RecoversMissedMessages => {
+            "Ajoute à leurs tickets les messages que le bot a manqués. Le bot le fait \
+             aussi à son démarrage."
+                .to_string()
+        }
+        Text::DeletesALeftoverChannel => {
+            "Supprime le salon d'un ticket dont l'utilisateur a quitté le serveur, ou \
+             un salon resté dans la catégorie de réception."
+                .to_string()
+        }
         Text::ClosesThisTicket => "Ferme ce ticket, tout de suite ou après un délai.".to_string(),
-        Text::AlertsYou => "Vous mentionne la prochaine fois que l'utilisateur de ce ticket écrit.".to_string(),
-        Text::ShowsABannedUser => "Affiche ce qui a été enregistré au bannissement d'un utilisateur, comme ses rôles et la raison.".to_string(),
-        Text::DeletesAStaffReply => "Supprime une réponse du staff dans ce ticket, et chez l'utilisateur aussi.".to_string(),
-        Text::EditsAStaffReply => "Modifie le texte d'une réponse du staff dans ce ticket, et chez l'utilisateur aussi.".to_string(),
+        Text::AlertsYou => {
+            "Vous mentionne la prochaine fois que l'utilisateur de ce ticket écrit.".to_string()
+        }
+        Text::ShowsABannedUser => {
+            "Affiche ce qui a été enregistré au bannissement d'un utilisateur, comme \
+             ses rôles et la raison."
+                .to_string()
+        }
+        Text::DeletesAStaffReply => {
+            "Supprime une réponse du staff dans ce ticket, et chez l'utilisateur aussi.".to_string()
+        }
+        Text::EditsAStaffReply => {
+            "Modifie le texte d'une réponse du staff dans ce ticket, et chez \
+             l'utilisateur aussi."
+                .to_string()
+        }
         Text::ExplainsCommands => "Liste toutes les commandes, ou en explique une.".to_string(),
-        Text::ListsPastTickets => "Liste les anciens tickets d'un utilisateur, ou de l'utilisateur de ce ticket.".to_string(),
+        Text::ListsPastTickets => {
+            "Liste les anciens tickets d'un utilisateur, ou de l'utilisateur de ce ticket."
+                .to_string()
+        }
         Text::MovesThisTicket => "Déplace ce ticket dans une autre catégorie Discord.".to_string(),
         Text::OpensATicket => "Ouvre un ticket avec un utilisateur.".to_string(),
         Text::LabelsThisTicket => "Ajoute un libellé au nom de ce salon, ou l'enlève.".to_string(),
-        Text::ChangesTheStatus => "Change le statut du bot. Seuls les administrateurs du bot peuvent choisir `maintenance`.".to_string(),
-        Text::GivesAccess => "Donne accès à ce ticket à un membre, ou à tous les membres d'un rôle.".to_string(),
-        Text::TakesAccessAway => "Retire l'accès à ce ticket à un membre, ou à tous les membres d'un rôle.".to_string(),
+        Text::ChangesTheStatus => {
+            "Change le statut du bot. Seuls les administrateurs du bot peuvent \
+             choisir `maintenance`."
+                .to_string()
+        }
+        Text::GivesAccess => {
+            "Donne accès à ce ticket à un membre, ou à tous les membres d'un rôle.".to_string()
+        }
+        Text::TakesAccessAway => {
+            "Retire l'accès à ce ticket à un membre, ou à tous les membres d'un rôle.".to_string()
+        }
         Text::CancelsAReminder => "Annule un rappel.".to_string(),
-        Text::TurnsRemindersOnOrOff => "Active ou désactive les rappels pour l'un de vos rôles.".to_string(),
-        Text::SetsAReminder => "Vous mentionne, ou les membres de certains rôles, dans ce ticket à une heure donnée. Une heure déjà passée vaut pour demain.".to_string(),
+        Text::TurnsRemindersOnOrOff => {
+            "Active ou désactive les rappels pour l'un de vos rôles.".to_string()
+        }
+        Text::SetsAReminder => {
+            "Vous mentionne, ou les membres de certains rôles, dans ce ticket à une \
+             heure donnée. Une heure déjà passée vaut pour demain."
+                .to_string()
+        }
         Text::TurnsRemindersBackOn => "Réactive les rappels pour l'un de vos rôles.".to_string(),
         Text::TurnsRemindersOff => "Désactive les rappels pour l'un de vos rôles.".to_string(),
-        Text::SendsAStaffReply => "Envoie une réponse du staff à l'utilisateur de ce ticket.".to_string(),
-        Text::SendsAnAnonymousReply => "Envoie une réponse du staff qui cache votre nom à l'utilisateur de ce ticket.".to_string(),
+        Text::SendsAStaffReply => {
+            "Envoie une réponse du staff à l'utilisateur de ce ticket.".to_string()
+        }
+        Text::SendsAnAnonymousReply => {
+            "Envoie une réponse du staff qui cache votre nom à l'utilisateur de ce ticket."
+                .to_string()
+        }
         Text::CreatesASnippet => "Crée un snippet.".to_string(),
         Text::ListsSnippets => "Liste tous les snippets.".to_string(),
         Text::ShowsASnippet => "Affiche un snippet.".to_string(),
@@ -362,19 +410,41 @@ pub fn write(text: &Text) -> String {
         Text::ReordersACategory => "Change la place d'une catégorie dans la liste.".to_string(),
         Text::DeletesACategory => "Supprime une catégorie.".to_string(),
         Text::OffersACategory => "Propose une catégorie aux utilisateurs.".to_string(),
-        Text::StopsOfferingACategory => "Ne propose plus une catégorie aux utilisateurs.".to_string(),
-        Text::LimitsTheChoiceTime => "Règle le temps laissé aux utilisateurs pour choisir une catégorie.".to_string(),
+        Text::StopsOfferingACategory => {
+            "Ne propose plus une catégorie aux utilisateurs.".to_string()
+        }
+        Text::LimitsTheChoiceTime => {
+            "Règle le temps laissé aux utilisateurs pour choisir une catégorie.".to_string()
+        }
         Text::AsksForACategory => "Demande aux utilisateurs de choisir une catégorie.".to_string(),
-        Text::StopsAskingForACategory => "Ne demande plus aux utilisateurs de choisir une catégorie.".to_string(),
-        Text::PingsARoleForACategory => "Mentionne un rôle quand un ticket s'ouvre dans une catégorie.".to_string(),
-        Text::StopsPingingARoleForACategory => "Ne mentionne plus un rôle quand un ticket s'ouvre dans une catégorie.".to_string(),
-        Text::ListsTheRolesOfACategory => "Liste les rôles mentionnés pour une catégorie.".to_string(),
-        Text::RemovesTheRolesOfACategory => "Ne mentionne plus aucun rôle pour une catégorie.".to_string(),
+        Text::StopsAskingForACategory => {
+            "Ne demande plus aux utilisateurs de choisir une catégorie.".to_string()
+        }
+        Text::PingsARoleForACategory => {
+            "Mentionne un rôle quand un ticket s'ouvre dans une catégorie.".to_string()
+        }
+        Text::StopsPingingARoleForACategory => {
+            "Ne mentionne plus un rôle quand un ticket s'ouvre dans une catégorie.".to_string()
+        }
+        Text::ListsTheRolesOfACategory => {
+            "Liste les rôles mentionnés pour une catégorie.".to_string()
+        }
+        Text::RemovesTheRolesOfACategory => {
+            "Ne mentionne plus aucun rôle pour une catégorie.".to_string()
+        }
         Text::Commands => "Commandes".to_string(),
-        Text::SameNameOnBothSurfaces => "Presque toutes existent en commande texte et en commande slash, sous le même nom.".to_string(),
-        Text::ExplainOneCommand { command } => format!("Pour en savoir plus sur l'une d'elles : {}.", code(command)),
+        Text::SameNameOnBothSurfaces => {
+            "Presque toutes existent en commande texte et en commande slash, sous le \
+             même nom."
+                .to_string()
+        }
+        Text::ExplainOneCommand { command } => {
+            format!("Pour en savoir plus sur l'une d'elles : {}.", code(command))
+        }
         Text::AlsoWritten { command } => format!("Plus court : {}", code(command)),
-        Text::SuchAs { expected, example } => format!("{}, par exemple {}", write(expected), code(example)),
+        Text::SuchAs { expected, example } => {
+            format!("{}, par exemple {}", write(expected), code(example))
+        }
         Text::Expected { what } => format!("Attendu : {}", write(what)),
         Text::Usage { usage } => format!("Utilisation : {}", code(usage)),
         Text::Example { example } => format!("Exemple : {}", code(example)),
