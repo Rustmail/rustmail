@@ -190,9 +190,8 @@ impl Invocation {
 
 fn lifetime_of(notice: &Notice, config: &Config) -> Option<Duration> {
     let settings = &config.error_handling;
-    let is_deleted =
-        settings.auto_delete_error_messages && matches!(notice, Notice::Refusal { .. });
-    is_deleted.then(|| {
+    let explains_the_request = matches!(notice, Notice::Refusal { .. } | Notice::UsageError { .. });
+    (settings.auto_delete_error_messages && explains_the_request).then(|| {
         Duration::from_secs(
             settings
                 .error_message_ttl

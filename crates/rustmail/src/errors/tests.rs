@@ -342,7 +342,7 @@ async fn an_error_answering_a_text_command_stays_by_default() {
 }
 
 #[tokio::test]
-async fn only_refusals_are_deleted_when_error_messages_are_deleted_automatically() {
+async fn refusals_and_usage_errors_are_deleted_automatically_but_not_unexpected_errors() {
     let mut bot = Bot::start().await;
     bot.config.error_handling.auto_delete_error_messages = true;
     bot.config.error_handling.error_message_ttl = Some(0);
@@ -352,6 +352,7 @@ async fn only_refusals_are_deleted_when_error_messages_are_deleted_automatically
     bot.db.pool.close().await;
     bot.receive_text_command(ticket, "!take").await;
     bot.receive_text_command(channel, "!help refnd").await;
+    bot.receive_text_command(channel, "!close soon").await;
 
     wait_until_empty(&bot, channel).await;
     sleep(Duration::from_millis(50)).await;

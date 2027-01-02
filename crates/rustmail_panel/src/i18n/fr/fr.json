@@ -174,7 +174,7 @@
       "error_handling": {
         "auto_delete": "Supprimer les messages d'erreur",
         "ttl": "Supprimer les erreurs après",
-        "auto_delete_help": "Seulement les refus des commandes texte, après le délai ci-dessous"
+        "auto_delete_help": "Seulement les refus et les erreurs de saisie des commandes texte, après le délai ci-dessous"
       },
       "logs": {
         "title": "Logs",

@@ -270,10 +270,10 @@ Behaviour:
 [error_handling]
 ```
 
-| Option                       | Type | Required | Default | Description                                    |
-|------------------------------|------|----------|---------|------------------------------------------------|
-| `auto_delete_error_messages` | bool | Yes      | `false` | Delete the refusals that answer a text command |
-| `error_message_ttl`          | u64  | No       | `30`    | Seconds before a refusal is deleted            |
+| Option                       | Type | Required | Default | Description                                                     |
+|------------------------------|------|----------|---------|-----------------------------------------------------------------|
+| `auto_delete_error_messages` | bool | Yes      | `false` | Delete the usage errors and refusals that answer a text command |
+| `error_message_ttl`          | u64  | No       | `30`    | Seconds before a usage error or a refusal is deleted            |
 
 Only the person who caused an error sees it. The answer to a slash command, a button or a form is private. The answer to a text command is a reply to that command, which `auto_delete_error_messages` can remove after a while.
 
