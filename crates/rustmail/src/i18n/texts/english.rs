@@ -302,6 +302,10 @@ pub fn write(text: &Text) -> String {
             "Send it again in a few minutes. If it happens again, give this code to the team."
                 .to_string()
         }
+        Text::MessageNotSentDuringMaintenance => {
+            "Your message was not sent: support is under maintenance.".to_string()
+        }
+        Text::SendItAgainLater => "Send it again later.".to_string(),
         Text::OnlyMembersCanOpenATicket => {
             "Only members of the server can open a ticket.".to_string()
         }

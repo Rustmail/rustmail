@@ -1549,10 +1549,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("Le bot est maintenant en maintenance 🚧."),
     );
     dict.messages.insert(
-        "status.maintenance_mode_active_user".to_string(),
-        DictionaryMessage::new("🔧 Le système de support est actuellement en maintenance. Votre message n'a pas pu être traité. Veuillez réessayer plus tard."),
-    );
-    dict.messages.insert(
         "status.maintenance_activity".to_string(),
         DictionaryMessage::new("🔧 Maintenance en cours"),
     );

@@ -250,11 +250,14 @@ impl FakeDiscord {
         self.guild.lock().unwrap().dm_channel_with(user_id)
     }
 
-    pub fn write_dm_from(&self, user_id: u64, content: &str) -> Value {
+    pub fn write_dm_from(&self, user_id: u64, fields: Value) -> Value {
         let id = unique_id();
         let mut guild = self.guild.lock().unwrap();
         let dm_channel = guild.dm_channel_with(user_id).get();
-        let dm = message(id, dm_channel, user(user_id), content);
+        let mut dm = message(id, dm_channel, user(user_id), "");
+        for (field, value) in fields.as_object().expect("message fields") {
+            dm[field] = value.clone();
+        }
         guild.received_messages.insert(id, dm.clone());
         dm
     }

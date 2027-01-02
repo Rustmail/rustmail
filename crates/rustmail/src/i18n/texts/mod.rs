@@ -291,6 +291,8 @@ pub enum Text {
     ChooseAnotherOrFreeUpSpace,
     MessageDidNotReachTheTeam,
     SendItAgainOrGiveCode,
+    MessageNotSentDuringMaintenance,
+    SendItAgainLater,
     OnlyMembersCanOpenATicket,
     TakesThisTicket,
     ReleasesThisTicket,

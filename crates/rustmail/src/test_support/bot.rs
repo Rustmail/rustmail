@@ -98,13 +98,18 @@ impl Bot {
     }
 
     pub async fn receive_dm(&self, user_id: u64, content: &str) -> u64 {
-        let dm = self.discord.write_dm_from(user_id, content);
+        self.receive_dm_with(user_id, json!({ "content": content }))
+            .await
+    }
+
+    pub async fn receive_dm_with(&self, user_id: u64, fields: Value) -> u64 {
+        let dm = self.discord.write_dm_from(user_id, fields);
         let dm: Message = serde_json::from_value(dm).expect("direct message");
         let dm_id = dm.id.get();
         let handler = GuildMessagesHandler::new(
             &self.config,
             Arc::new(CommandRegistry::with_disabled(&[])),
-            Arc::default(),
+            self.maintenance_mode.clone(),
         );
         let ctx = event_context(self.discord.http.clone()).await;
         handler.message(ctx, dm).await;

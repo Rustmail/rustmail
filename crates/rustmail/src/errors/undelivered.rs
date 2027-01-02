@@ -5,6 +5,7 @@ use crate::prelude::notices::*;
 
 #[derive(Debug)]
 pub enum Undelivered {
+    UnderMaintenance,
     OutsideTheCommunity,
     Failed(ModmailError),
 }
@@ -18,6 +19,10 @@ impl From<ModmailError> for Undelivered {
 impl Undelivered {
     pub fn notice(&self) -> Notice {
         match self {
+            Self::UnderMaintenance => Notice::Refusal {
+                headline: Text::MessageNotSentDuringMaintenance,
+                details: vec![Text::SendItAgainLater],
+            },
             Self::OutsideTheCommunity => Notice::Refusal {
                 headline: Text::MessageDidNotReachTheTeam,
                 details: vec![Text::OnlyMembersCanOpenATicket],

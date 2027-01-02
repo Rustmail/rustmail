@@ -1548,10 +1548,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
         DictionaryMessage::new("The bot is now in maintenance mode."),
     );
     dict.messages.insert(
-        "status.maintenance_mode_active_user".to_string(),
-        DictionaryMessage::new("🔧 The support system is currently undergoing maintenance. Your message could not be processed. Please try again later."),
-    );
-    dict.messages.insert(
         "status.maintenance_activity".to_string(),
         DictionaryMessage::new("🔧 Maintenance in progress"),
     );

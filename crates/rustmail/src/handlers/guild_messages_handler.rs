@@ -37,6 +37,16 @@ impl GuildMessagesHandler {
             maintenance_mode,
         }
     }
+
+    async fn receive_dm(&self, ctx: &Context, msg: &Message) -> Result<(), Undelivered> {
+        if msg.author.bot {
+            return Ok(());
+        }
+        if self.maintenance_mode.load(Ordering::Relaxed) {
+            return Err(Undelivered::UnderMaintenance);
+        }
+        manage_incoming_message(ctx, msg, &self.config).await
+    }
 }
 
 async fn manage_incoming_message(
@@ -44,10 +54,6 @@ async fn manage_incoming_message(
     msg: &Message,
     config: &Config,
 ) -> Result<(), Undelivered> {
-    if msg.author.bot {
-        return Ok(());
-    }
-
     let pool = config
         .db_pool
         .as_ref()
@@ -117,22 +123,7 @@ async fn manage_incoming_message(
 impl EventHandler for GuildMessagesHandler {
     async fn message(&self, ctx: Context, msg: Message) {
         if msg.guild_id.is_none() {
-            if self.maintenance_mode.load(Ordering::Relaxed) {
-                let _ = MessageBuilder::system_message(&ctx, &self.config)
-                    .translated_content(
-                        "status.maintenance_mode_active_user",
-                        None,
-                        Some(msg.author.id),
-                        None,
-                    )
-                    .await
-                    .to_user(msg.author.id)
-                    .send(true)
-                    .await;
-                return;
-            }
-
-            if let Err(undelivered) = manage_incoming_message(&ctx, &msg, &self.config).await {
+            if let Err(undelivered) = self.receive_dm(&ctx, &msg).await {
                 reply_to(&ctx.http, &self.config, &msg, &undelivered.notice()).await;
             }
             return;
@@ -402,6 +393,7 @@ impl EventHandler for GuildMessagesHandler {
 mod tests {
     use crate::test_support::*;
     use serde_json::json;
+    use std::sync::atomic::Ordering;
 
     #[tokio::test]
     async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {
@@ -440,6 +432,44 @@ mod tests {
                 "**❌ Votre message n'est pas parvenu à l'équipe.**\nRenvoyez-le dans quelques minutes. Si cela se reproduit, donnez ce code à l'équipe."
             ]
         );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_message_was_not_sent_during_maintenance() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        bot.maintenance_mode.store(true, Ordering::Relaxed);
+
+        let lost = bot.receive_dm(user_id, "hello").await;
+
+        assert!(bot.texts_in(ticket).is_empty());
+        assert_eq!(
+            bot.texts_sent_to(user_id),
+            [
+                "**🚫 Your message was not sent: support is under maintenance.**\nSend it again later."
+            ]
+        );
+        assert_eq!(
+            bot.messages_sent_to(user_id)[0]["message_reference"]["message_id"],
+            json!(lost.to_string())
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_bot_gets_no_answer_during_maintenance() {
+        let bot = Bot::start().await;
+        let other_bot = bot.discord.add_member(&[]);
+        let mut author = user(other_bot);
+        author["bot"] = json!(true);
+        bot.maintenance_mode.store(true, Ordering::Relaxed);
+
+        bot.receive_dm_with(other_bot, json!({ "content": "beep", "author": author }))
+            .await;
+
+        assert!(bot.texts_sent_to(other_bot).is_empty());
         bot.db.cleanup().await;
     }
 
