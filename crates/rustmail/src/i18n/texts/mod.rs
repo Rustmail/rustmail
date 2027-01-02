@@ -289,6 +289,8 @@ pub enum Text {
     CheckTheDiscordCategory,
     DiscordCategoryIsFull,
     ChooseAnotherOrFreeUpSpace,
+    TheTeamOpenedATicket,
+    WriteHereToAnswer,
     WhatIsYourTicketAbout,
     WithoutAChoice {
         delay: Duration,

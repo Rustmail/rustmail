@@ -297,6 +297,8 @@ pub fn write(text: &Text) -> String {
         Text::ChooseAnotherOrFreeUpSpace => {
             "Choose another one, or delete some of its channels.".to_string()
         }
+        Text::TheTeamOpenedATicket => "The team opened a ticket with you.".to_string(),
+        Text::WriteHereToAnswer => "Write here to answer.".to_string(),
         Text::WhatIsYourTicketAbout => "What is your ticket about?".to_string(),
         Text::WithoutAChoice { delay } => format!(
             "If you do not choose within {}, your ticket is sent as {}.",

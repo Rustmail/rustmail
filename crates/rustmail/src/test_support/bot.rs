@@ -244,8 +244,9 @@ impl Bot {
             .written_messages_in(channel_id)
             .iter()
             .map(|message| {
-                let text = &message["embeds"][0]["description"];
-                text.as_str().expect("embed description").to_string()
+                let embedded = message["embeds"][0]["description"].as_str();
+                let text = embedded.or(message["content"].as_str());
+                text.expect("text of a message").to_string()
             })
             .collect()
     }

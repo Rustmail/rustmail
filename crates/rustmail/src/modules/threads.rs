@@ -173,12 +173,7 @@ async fn open_ticket_in_channel(
         .send(true)
         .await;
 
-    let _ = MessageBuilder::system_message(ctx, config)
-        .translated_content("new_thread.dm_notification", None, Some(user_id), None)
-        .await
-        .to_user(user_id)
-        .send(true)
-        .await;
+    tell_user_the_team_opened_a_ticket(&ctx.http, config, user_id).await;
 
     let mut params = HashMap::new();
     params.insert(

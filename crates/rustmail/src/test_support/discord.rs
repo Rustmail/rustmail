@@ -120,6 +120,7 @@ impl FakeDiscord {
                 delete(delete_interaction_answer),
             )
             .route("/api/v10/users/@me/channels", post(open_dm_channel))
+            .route("/api/v10/users/{user}", get(get_user))
             .with_state(guild.clone());
         let url = serve(app).await;
 
@@ -459,6 +460,10 @@ async fn get_member(
     Path((_, user_id)): Path<(u64, u64)>,
 ) -> (StatusCode, Json<Value>) {
     found_or(guild.lock().unwrap().members.get(&user_id), 10007)
+}
+
+async fn get_user(Path(user_id): Path<u64>) -> Json<Value> {
+    Json(user(user_id))
 }
 
 async fn get_channel(

@@ -198,6 +198,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_user_is_told_that_the_team_opened_a_ticket_with_them() {
+        for (language, text) in [
+            (
+                "en",
+                "The team opened a ticket with you.\n-# Write here to answer.",
+            ),
+            (
+                "fr",
+                "L'équipe a ouvert un ticket avec vous.\n-# Écrivez ici pour répondre.",
+            ),
+        ] {
+            let mut bot = Bot::start().await;
+            bot.config.language.default_language = language.to_string();
+            let user_id = bot.discord.add_member(&[]);
+            let channel = bot.discord.add_ticket_channel(Some(bot.inbox));
+            let staff = bot.discord.owner_id;
+            let form = "thread:create";
+            let field = "thread:create:user_id";
+
+            bot.receive_form_in(channel, staff, form, field, &user_id.to_string())
+                .await;
+
+            assert_eq!(bot.texts_sent_to(user_id), [text]);
+            bot.db.cleanup().await;
+        }
+    }
+
+    #[tokio::test]
     async fn a_picked_category_opens_a_ticket_with_every_waiting_message() {
         let bot = Bot::start().await;
         let billing = bot.offer_category("Billing").await;

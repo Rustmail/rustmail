@@ -302,11 +302,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Message de bienvenue dans le thread nouvellement créé"),
     );
     dict.messages.insert(
-        "new_thread.dm_notification".to_string(),
-        DictionaryMessage::new("🎫 **Thread de support ouvert**\n\nUn membre du staff a initié une conversation de support avec vous. Vous pouvez maintenant communiquer avec l'équipe de support.")
-            .with_description("Notification DM envoyée à l'utilisateur quand un thread est créé"),
-    );
-    dict.messages.insert(
         "new_thread.success_with_dm".to_string(),
         DictionaryMessage::new("✅ Thread de support créé pour {user} dans {channel_id} par {staff}\n\nNotification DM envoyée avec succès.")
             .with_description("Message de succès quand le thread est créé et le DM envoyé"),

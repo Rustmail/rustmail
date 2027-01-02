@@ -244,7 +244,8 @@ pub async fn handle_external_ticket_create(
                 staff_user.id
             );
         } else {
-            send_ticket_welcome(&ctx, &config, &channel, &user, true).await;
+            send_ticket_welcome(&ctx, &config, &channel, &user).await;
+            tell_user_the_team_opened_a_ticket(&ctx.http, &config, user_id).await;
 
             if let Err(e) = MessageBuilder::system_message(&ctx, &config)
                 .mention(vec![staff_user.id])

@@ -104,7 +104,7 @@ impl Command for NewThreadCommand {
 
         post_ticket_recap(ctx, config, channel.id, user_id, &user.name).await;
 
-        send_ticket_welcome(ctx, config, &channel, &user, false).await;
+        send_ticket_welcome(ctx, config, &channel, &user).await;
 
         let params = HashMap::from([
             ("user".to_string(), user.name),

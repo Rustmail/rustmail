@@ -322,6 +322,8 @@ pub fn write(text: &Text) -> String {
         Text::ChooseAnotherOrFreeUpSpace => {
             "Choisissez-en une autre, ou supprimez quelques-uns de ses salons.".to_string()
         }
+        Text::TheTeamOpenedATicket => "L'équipe a ouvert un ticket avec vous.".to_string(),
+        Text::WriteHereToAnswer => "Écrivez ici pour répondre.".to_string(),
         Text::WhatIsYourTicketAbout => "De quoi parle votre ticket ?".to_string(),
         Text::WithoutAChoice { delay } => format!(
             "Si vous ne choisissez rien d'ici {}, votre ticket est envoyé dans {}.",
