@@ -35,6 +35,15 @@ impl Command for AddReminderCommand {
         get_translated_message(config, "help.add_reminder", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![
+            REMIND_ON_SLASH.described(Text::SetsAReminder),
+            REMIND_ON_TEXT.described(Text::SetsAReminder),
+            REMIND_SUBSCRIBE.described(Text::TurnsRemindersBackOn),
+            REMIND_UNSUBSCRIBE.described(Text::TurnsRemindersOff),
+        ]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

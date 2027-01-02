@@ -27,6 +27,10 @@ impl Command for RemoveReminderCommand {
         get_translated_message(config, "help.remove_reminder", None, None, None, None).await
     }
 
+    fn usages(&self) -> Vec<DescribedUsage> {
+        vec![UNREMIND.described(Text::CancelsAReminder)]
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "command descriptions become Texts in #656"

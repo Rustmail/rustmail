@@ -1,7 +1,33 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use chrono::{DateTime, Duration, NaiveTime, TimeZone};
 use serenity::all::RoleId;
+
+static TIME: Argument = Argument::new("time", Text::TimeOfDay, "14:30");
+static CONTENT: Argument =
+    Argument::in_words("content", Text::ReminderContent, Text::ExampleReminder);
+static ROLES: Argument = Argument::new("roles", Text::RolesToRemind, "@Support");
+static ROLE: Argument = Argument::new("role", Text::RoleNameOrMention, "Support");
+
+pub static REMIND_ON_SLASH: Usage = Usage::new(
+    "remind",
+    &[Required(&TIME), Required(&CONTENT), Optional(&ROLES)],
+)
+.only_on(Surfaces::SlashOnly);
+pub static REMIND_ON_TEXT: Usage = Usage::new(
+    "remind",
+    &[
+        Required(&TIME),
+        Optional(&ROLES),
+        OptionalInExample(&CONTENT),
+    ],
+)
+.only_on(Surfaces::TextOnly);
+pub static REMIND_SUBSCRIBE: Usage =
+    Usage::new("remind subscribe", &[Required(&ROLE)]).only_on(Surfaces::TextOnly);
+pub static REMIND_UNSUBSCRIBE: Usage =
+    Usage::new("remind unsubscribe", &[Required(&ROLE)]).only_on(Surfaces::TextOnly);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RemindArgs {
@@ -29,13 +55,12 @@ pub fn parse_remind_text(args: &str) -> ModmailResult<RemindArgs> {
     let rest = rest.trim();
 
     let subscription = match first.to_lowercase().as_str() {
-        "subscribe" | "sub" => Some(Subscription::Subscribe),
-        "unsubscribe" | "unsub" => Some(Subscription::Unsubscribe),
+        "subscribe" | "sub" => Some((Subscription::Subscribe, &REMIND_SUBSCRIBE)),
+        "unsubscribe" | "unsub" => Some((Subscription::Unsubscribe, &REMIND_UNSUBSCRIBE)),
         _ => None,
     };
-    if let Some(subscription) = subscription {
-        let role =
-            RoleQuery::parse(rest).ok_or(ModmailError::Command(CommandError::MissingArguments))?;
+    if let Some((subscription, usage)) = subscription {
+        let role = RoleQuery::parse(rest).ok_or_else(|| usage.missing(&ROLE))?;
         return Ok(RemindArgs::Subscription(ReminderSubscriptionArgs {
             subscription,
             role,
@@ -43,17 +68,17 @@ pub fn parse_remind_text(args: &str) -> ModmailResult<RemindArgs> {
     }
 
     Ok(RemindArgs::Add(NewReminder {
-        time: parse_reminder_time(first).ok_or_else(invalid_format)?,
+        time: time(first, &REMIND_ON_TEXT)?,
         content: ReminderContent::LeadingRoles(rest.to_string()),
     }))
 }
 
 pub fn parse_remind_slash(options: &SlashOptions) -> ModmailResult<RemindArgs> {
-    let time = options
-        .string("time")
-        .and_then(parse_reminder_time)
-        .ok_or_else(invalid_format)?;
-    let content = options.string("content").ok_or_else(invalid_format)?;
+    let usage = &REMIND_ON_SLASH;
+    let time = time(options.string("time").unwrap_or_default(), usage)?;
+    let content = options
+        .string("content")
+        .ok_or_else(|| usage.missing(&CONTENT))?;
     Ok(RemindArgs::Add(NewReminder {
         time,
         content: ReminderContent::Separate {
@@ -61,6 +86,16 @@ pub fn parse_remind_slash(options: &SlashOptions) -> ModmailResult<RemindArgs> {
             roles: options.string("roles").map(str::to_string),
         },
     }))
+}
+
+fn time(typed: &str, usage: &'static Usage) -> ModmailResult<NaiveTime> {
+    if typed.is_empty() {
+        return Err(usage.missing(&TIME));
+    }
+    parse_reminder_time(typed).ok_or_else(|| {
+        let typed = typed.to_string();
+        usage.wrong(&TIME, Text::NotATime { typed })
+    })
 }
 
 pub fn parse_reminder_time(raw: &str) -> Option<NaiveTime> {
@@ -136,13 +171,10 @@ pub fn parse_role_list(roles: &str, resolve: impl Fn(&RoleQuery) -> Option<RoleI
     found
 }
 
-fn invalid_format() -> ModmailError {
-    ModmailError::Command(CommandError::InvalidReminderFormat)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::*;
     use chrono::{FixedOffset, NaiveDate};
     use std::collections::HashMap;
 
@@ -200,8 +232,14 @@ mod tests {
                 content: ReminderContent::LeadingRoles("@Support check back".into()),
             })
         );
-        assert!(parse_remind_text("").is_err());
-        assert!(parse_remind_text("tomorrow hi").is_err());
+        assert_eq!(
+            told(parse_remind_text("")),
+            "The argument `time` is missing."
+        );
+        assert_eq!(
+            told(parse_remind_text("tomorrow hi")),
+            "`tomorrow` is not a time."
+        );
     }
 
     #[test]
@@ -213,7 +251,10 @@ mod tests {
                 role: RoleQuery::Name("Support".into()),
             })
         );
-        assert!(parse_remind_text("sub").is_err());
+        assert_eq!(
+            told(parse_remind_text("sub")),
+            "The argument `role` is missing."
+        );
     }
 
     #[test]
@@ -234,7 +275,7 @@ mod tests {
         let bad_time = options
             .clone()
             .with("time", OptionValue::String("8h".into()));
-        assert!(parse_remind_slash(&bad_time).is_err());
+        assert_eq!(told(parse_remind_slash(&bad_time)), "`8h` is not a time.");
     }
 
     #[test]

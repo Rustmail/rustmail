@@ -1,7 +1,23 @@
 use crate::prelude::commands::*;
 use crate::prelude::errors::*;
+use crate::prelude::i18n::*;
 use serenity::all::RoleId;
 use std::collections::HashMap;
+
+static ACTION: Argument = Argument::new(
+    "action",
+    Text::OneOf {
+        choices: &["subscribe", "unsubscribe"],
+    },
+    "subscribe",
+);
+static ROLE: Argument = Argument::new("role", Text::OneOfYourRoles, "@Support");
+
+pub static REMINDER_SUBSCRIPTION: Usage = Usage::new(
+    "reminder_subscription",
+    &[Required(&ACTION), Required(&ROLE)],
+)
+.only_on(Surfaces::SlashOnly);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Subscription {
@@ -63,15 +79,14 @@ pub fn parse_reminder_subscription_slash(
         Some("subscribe") => Subscription::Subscribe,
         Some("unsubscribe") => Subscription::Unsubscribe,
         Some(other) => {
-            return Err(ModmailError::Command(CommandError::InvalidArguments(
-                other.to_string(),
-            )));
+            let typed = other.to_string();
+            return Err(REMINDER_SUBSCRIPTION.wrong(&ACTION, Text::NotUnderstood { typed }));
         }
-        None => return Err(ModmailError::Command(CommandError::MissingArguments)),
+        None => return Err(REMINDER_SUBSCRIPTION.missing(&ACTION)),
     };
     let role = options
         .role("role")
-        .ok_or(ModmailError::Command(CommandError::MissingArguments))?;
+        .ok_or_else(|| REMINDER_SUBSCRIPTION.missing(&ROLE))?;
     Ok(ReminderSubscriptionArgs {
         subscription,
         role: RoleQuery::Id(role),
