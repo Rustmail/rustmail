@@ -38,6 +38,7 @@ struct StartedInteraction {
     channel_id: u64,
     user_id: u64,
     answer: InteractionAnswer,
+    showed_public_thinking: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -158,6 +159,14 @@ impl FakeDiscord {
             .any(|interaction| matches!(interaction.answer, InteractionAnswer::Thinking { .. }))
     }
 
+    pub fn ever_showed_public_thinking(&self) -> bool {
+        let guild = self.guild.lock().unwrap();
+        guild
+            .interactions
+            .values()
+            .any(|interaction| interaction.showed_public_thinking)
+    }
+
     pub fn start_interaction(&self, channel_id: ChannelId, user_id: u64) -> String {
         let token = format!("token-{}", unique_id());
         self.guild.lock().unwrap().interactions.insert(
@@ -166,6 +175,7 @@ impl FakeDiscord {
                 channel_id: channel_id.get(),
                 user_id,
                 answer: InteractionAnswer::Missing,
+                showed_public_thinking: false,
             },
         );
         token
@@ -496,6 +506,7 @@ async fn answer_interaction(
     let only_visible_to = private.then_some(interaction.user_id);
     let channel_id = interaction.channel_id;
     let kind = response["type"].as_u64().expect("response type");
+    interaction.showed_public_thinking = kind == THINKING && !private;
     interaction.answer = match kind {
         THINKING => InteractionAnswer::Thinking { private },
         _ => InteractionAnswer::Given,

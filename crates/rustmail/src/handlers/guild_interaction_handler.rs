@@ -53,13 +53,18 @@ impl InteractionHandler {
         .await;
     }
 
-    async fn refuse(&self, ctx: &Context, command: CommandInteraction, refusal: ModmailError) {
-        if let Err(error) = defer_response_ephemeral(ctx, &command).await {
-            eprintln!("Failed to defer command {}: {error}", command.data.name);
+    async fn answer_without_running(
+        &self,
+        ctx: &Context,
+        command: CommandInteraction,
+        error: ModmailError,
+    ) {
+        if let Err(failure) = defer_response_ephemeral(ctx, &command).await {
+            eprintln!("Failed to defer command {}: {failure}", command.data.name);
             return;
         }
         Invocation::slash(ctx.clone(), command, true)
-            .reply_error(&self.config, &refusal)
+            .reply_error(&self.config, &error)
             .await;
     }
 
@@ -116,7 +121,7 @@ impl EventHandler for InteractionHandler {
                 };
                 if !is_staff {
                     let refusal = ModmailError::Permission(PermissionError::NotStaff);
-                    self.refuse(&ctx, command, refusal).await;
+                    self.answer_without_running(&ctx, command, refusal).await;
                     return;
                 }
 
@@ -125,7 +130,7 @@ impl EventHandler for InteractionHandler {
                     && !is_bot_admin(&ctx, &self.config, Some(guild_id), command.user.id).await
                 {
                     let refusal = ModmailError::Command(CommandError::UnderMaintenance);
-                    self.refuse(&ctx, command, refusal).await;
+                    self.answer_without_running(&ctx, command, refusal).await;
                     return;
                 }
 
@@ -135,6 +140,15 @@ impl EventHandler for InteractionHandler {
 
                 match self.registry.slash(command.data.name.as_str()) {
                     Some(handler) => {
+                        let slash_options = SlashOptions::from_interaction(&command);
+                        let run = match handler.clone().read_slash(&slash_options) {
+                            Ok(run) => run,
+                            Err(error) => {
+                                self.answer_without_running(&ctx, command, error).await;
+                                return;
+                            }
+                        };
+
                         let ephemeral =
                             handler.ephemeral() || responds_ephemerally(&command, &config);
                         let deferred = if ephemeral {
@@ -147,12 +161,8 @@ impl EventHandler for InteractionHandler {
                             return;
                         }
 
-                        let slash_options = SlashOptions::from_interaction(&command);
                         let invocation = Invocation::slash(ctx, command, ephemeral);
-                        if let Err(e) = handler
-                            .run_slash(&slash_options, &invocation, &config)
-                            .await
-                        {
+                        if let Err(e) = run(&invocation, &config).await {
                             invocation.reply_error(&config, &e).await;
                         }
                     }

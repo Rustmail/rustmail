@@ -104,6 +104,23 @@ async fn a_refusal_raised_after_a_public_thinking_is_private() {
 }
 
 #[tokio::test]
+async fn a_slash_command_typed_wrongly_is_answered_without_a_public_thinking() {
+    let bot = Bot::start().await;
+    let ticket = bot.open_ticket_with(unique_id()).await;
+    let staff = bot.discord.owner_id;
+
+    let soon = json!([{ "name": "time_before_close", "type": 3, "value": "soon" }]);
+    bot.receive_slash_command(ticket, staff, "close", soon)
+        .await;
+
+    assert_eq!(bot.discord.messages_only_visible_to(staff).len(), 1);
+    assert!(bot.discord.written_messages_in(ticket).is_empty());
+    assert!(!bot.discord.ever_showed_public_thinking());
+    assert!(!bot.discord.shows_thinking());
+    bot.db.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_refusal_raised_after_a_public_answer_is_private() {
     let bot = Bot::start().await;
     let user_id = bot.discord.add_member(&[]);
