@@ -54,6 +54,7 @@ async fn manage_incoming_message(
     msg: &Message,
     config: &Config,
 ) -> Result<(), Undelivered> {
+    refuse_what_cannot_be_forwarded(msg)?;
     let pool = config
         .db_pool
         .as_ref()
@@ -66,26 +67,6 @@ async fn manage_incoming_message(
     let open_ticket = get_thread_channel_by_user_id(msg.author.id, pool).await?;
     if let Some(channel_id_str) = open_ticket {
         let channel_id = ticket_channel_id(&channel_id_str)?;
-
-        const MAX_ATTACHMENT_SIZE: u32 = 8 * 1024 * 1024;
-        for attachment in &msg.attachments {
-            if attachment.size > MAX_ATTACHMENT_SIZE {
-                let _ = MessageBuilder::system_message(ctx, config)
-                    .translated_content(
-                        "discord.attachment_too_large",
-                        None,
-                        Some(msg.author.id),
-                        None,
-                    )
-                    .await
-                    .to_user(msg.author.id)
-                    .send(true)
-                    .await;
-
-                drop(guard);
-                return Ok(());
-            }
-        }
 
         send_to_thread(ctx, channel_id, msg, config, false).await?;
 
@@ -392,8 +373,20 @@ impl EventHandler for GuildMessagesHandler {
 #[cfg(test)]
 mod tests {
     use crate::test_support::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::sync::atomic::Ordering;
+
+    const FILE_TOO_LARGE: &str = "**🚫 Your message was not sent: a file is over 8 MB.**\nSend a smaller file, or a link to it.";
+
+    fn file_of(size: u32) -> Value {
+        json!({
+            "id": unique_id().to_string(),
+            "filename": "video.mp4",
+            "size": size,
+            "url": "http://127.0.0.1:9/video.mp4",
+            "proxy_url": "http://127.0.0.1:9/video.mp4",
+        })
+    }
 
     #[tokio::test]
     async fn a_user_is_told_once_without_the_cause_that_their_message_was_not_delivered() {
@@ -470,6 +463,43 @@ mod tests {
             .await;
 
         assert!(bot.texts_sent_to(other_bot).is_empty());
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_message_was_not_sent_because_of_a_large_file() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let video = file_of(8 * 1024 * 1024 + 1);
+
+        let lost = bot
+            .receive_dm_with(
+                user_id,
+                json!({ "content": "look", "attachments": [video] }),
+            )
+            .await;
+
+        assert!(bot.texts_in(ticket).is_empty());
+        assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        assert_eq!(
+            bot.messages_sent_to(user_id)[0]["message_reference"]["message_id"],
+            json!(lost.to_string())
+        );
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_large_file_is_refused_before_a_category_is_asked_for() {
+        let bot = Bot::start().await;
+        bot.offer_category("Billing").await;
+        let user_id = bot.discord.add_member(&[]);
+        let video = file_of(8 * 1024 * 1024 + 1);
+
+        bot.receive_dm_with(user_id, json!({ "attachments": [video] }))
+            .await;
+
+        assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
         bot.db.cleanup().await;
     }
 

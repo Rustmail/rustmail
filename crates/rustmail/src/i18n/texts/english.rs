@@ -306,6 +306,10 @@ pub fn write(text: &Text) -> String {
             "Your message was not sent: support is under maintenance.".to_string()
         }
         Text::SendItAgainLater => "Send it again later.".to_string(),
+        Text::MessageNotSentWithALargeFile { max_megabytes } => {
+            format!("Your message was not sent: a file is over {max_megabytes} MB.")
+        }
+        Text::SendASmallerFile => "Send a smaller file, or a link to it.".to_string(),
         Text::OnlyMembersCanOpenATicket => {
             "Only members of the server can open a ticket.".to_string()
         }

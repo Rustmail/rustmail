@@ -95,6 +95,18 @@ async fn download_link_preview(url: &str, limits: &DownloadLimits) -> Option<Cre
     Some(CreateAttachment::bytes(bytes, file_name(url)))
 }
 
+const MAX_FILE_MEGABYTES: u32 = 8;
+
+pub fn refuse_what_cannot_be_forwarded(msg: &Message) -> Result<(), Undelivered> {
+    let max_bytes = MAX_FILE_MEGABYTES * 1024 * 1024;
+    if msg.attachments.iter().any(|file| file.size > max_bytes) {
+        return Err(Undelivered::FileTooLarge {
+            max_megabytes: MAX_FILE_MEGABYTES,
+        });
+    }
+    Ok(())
+}
+
 pub async fn send_to_thread(
     ctx: &Context,
     channel_id: ChannelId,

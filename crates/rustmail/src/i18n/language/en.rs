@@ -19,10 +19,6 @@ pub fn load_english_messages(dict: &mut ErrorDictionary) {
             .with_description("Couldn't create a direct message channel with the user"),
     );
     dict.messages.insert(
-        "discord.attachment_too_large".to_string(),
-        DictionaryMessage::new("Your attachment is too large! Discord has a file size limit of 8 MB for attachments. Please reduce the file size or send a link."),
-    );
-    dict.messages.insert(
         "command.command_failed".to_string(),
         DictionaryMessage::new("Command failed: {error}")
             .with_description("The command could not be completed"),

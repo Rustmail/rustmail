@@ -293,6 +293,10 @@ pub enum Text {
     SendItAgainOrGiveCode,
     MessageNotSentDuringMaintenance,
     SendItAgainLater,
+    MessageNotSentWithALargeFile {
+        max_megabytes: u32,
+    },
+    SendASmallerFile,
     OnlyMembersCanOpenATicket,
     TakesThisTicket,
     ReleasesThisTicket,

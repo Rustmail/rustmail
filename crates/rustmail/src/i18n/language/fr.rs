@@ -18,10 +18,6 @@ pub fn load_french_messages(dict: &mut ErrorDictionary) {
             .with_description("Impossible de créer un canal de message privé avec l'utilisateur"),
     );
     dict.messages.insert(
-        "discord.attachment_too_large".to_string(),
-        DictionaryMessage::new("Votre pièce jointe est trop volumineuse ! Discord a une limite de taille de fichier de 8 Mo pour les pièces jointes. Veuillez réduire la taille du fichier ou envoyer un lien."),
-    );
-    dict.messages.insert(
         "command.command_failed".to_string(),
         DictionaryMessage::new("La commande a échoué : {error}")
             .with_description("La commande n'a pas pu être exécutée"),

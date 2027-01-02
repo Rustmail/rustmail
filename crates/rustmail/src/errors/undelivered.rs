@@ -7,6 +7,7 @@ use crate::prelude::notices::*;
 pub enum Undelivered {
     UnderMaintenance,
     OutsideTheCommunity,
+    FileTooLarge { max_megabytes: u32 },
     Failed(ModmailError),
 }
 
@@ -26,6 +27,12 @@ impl Undelivered {
             Self::OutsideTheCommunity => Notice::Refusal {
                 headline: Text::MessageDidNotReachTheTeam,
                 details: vec![Text::OnlyMembersCanOpenATicket],
+            },
+            Self::FileTooLarge { max_megabytes } => Notice::Refusal {
+                headline: Text::MessageNotSentWithALargeFile {
+                    max_megabytes: *max_megabytes,
+                },
+                details: vec![Text::SendASmallerFile],
             },
             Self::Failed(error) => unexpected_error(
                 error,
