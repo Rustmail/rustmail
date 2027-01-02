@@ -1,3 +1,4 @@
+use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
@@ -593,9 +594,28 @@ async fn delete_message(
 async fn create_message(
     State(guild): State<SharedGuild>,
     Path(channel_id): Path<u64>,
-    Json(written): Json<Value>,
+    body: Bytes,
 ) -> (StatusCode, Json<Value>) {
-    write_message(&guild, channel_id, unique_id(), written)
+    write_message(&guild, channel_id, unique_id(), payload_of(&body))
+}
+
+fn payload_of(body: &[u8]) -> Value {
+    serde_json::from_slice(body).unwrap_or_else(|_| payload_with_files(body))
+}
+
+fn payload_with_files(multipart: &[u8]) -> Value {
+    const PAYLOAD: &str = "name=\"payload_json\"\r\n\r\n";
+    const FILE_NAME: &str = "filename=\"";
+    let text = String::from_utf8_lossy(multipart);
+    let (_, payload) = text.split_once(PAYLOAD).expect("payload of a message");
+    let (payload, _) = payload.split_once("\r\n--").expect("end of the payload");
+    let mut payload: Value = serde_json::from_str(payload).expect("JSON payload");
+    let file_names = text
+        .split(FILE_NAME)
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next());
+    payload["sent_files"] = file_names.collect();
+    payload
 }
 
 async fn edit_message(

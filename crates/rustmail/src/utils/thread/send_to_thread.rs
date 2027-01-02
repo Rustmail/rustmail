@@ -5,7 +5,7 @@ use crate::prelude::i18n::*;
 use crate::prelude::utils::*;
 use crate::types::TicketAuthor;
 use chrono::Utc;
-use futures::future::join_all;
+use futures::future::{join_all, try_join_all};
 use reqwest::redirect::Policy;
 use serenity::all::{ChannelId, Context, CreateAttachment, GuildId, Message, MessageType, UserId};
 use std::collections::HashMap;
@@ -15,6 +15,14 @@ struct DownloadLimits {
     max_bytes: usize,
     timeout: Duration,
 }
+
+const MAX_FILE_MEGABYTES: u32 = 8;
+const MAX_FILE_BYTES: u32 = MAX_FILE_MEGABYTES * 1024 * 1024;
+
+const FILE_LIMITS: DownloadLimits = DownloadLimits {
+    max_bytes: MAX_FILE_BYTES as usize,
+    timeout: Duration::from_secs(60),
+};
 
 const LINK_PREVIEW_LIMITS: DownloadLimits = DownloadLimits {
     max_bytes: 20 * 1024 * 1024,
@@ -41,24 +49,22 @@ fn link_preview_urls(msg: &Message) -> Vec<&str> {
         .collect()
 }
 
-async fn download_incoming_media(msg: &Message) -> Vec<CreateAttachment> {
-    let attachments = join_all(
+async fn download_incoming_media(msg: &Message) -> ModmailResult<Vec<CreateAttachment>> {
+    let files = try_join_all(
         msg.attachments
             .iter()
-            .map(|attachment| download_attachment(&attachment.url)),
+            .map(|file| download(&file.url, &FILE_LIMITS)),
     );
     let link_previews = join_all(
         link_preview_urls(msg)
             .into_iter()
-            .map(|url| download_link_preview(url, &LINK_PREVIEW_LIMITS)),
+            .map(|url| download(url, &LINK_PREVIEW_LIMITS)),
     );
 
-    let (attachments, link_previews) = tokio::join!(attachments, link_previews);
-    attachments
-        .into_iter()
-        .chain(link_previews)
-        .flatten()
-        .collect()
+    let (files, link_previews) = tokio::join!(files, link_previews);
+    let mut media = files?;
+    media.extend(link_previews.into_iter().flatten());
+    Ok(media)
 }
 
 fn file_name(url: &str) -> &str {
@@ -69,37 +75,36 @@ fn file_name(url: &str) -> &str {
     }
 }
 
-async fn download_attachment(url: &str) -> Option<CreateAttachment> {
-    let bytes = reqwest::get(url).await.ok()?.bytes().await.ok()?;
-    Some(CreateAttachment::bytes(bytes, file_name(url)))
-}
+async fn download(url: &str, limits: &DownloadLimits) -> ModmailResult<CreateAttachment> {
+    let failed = |error: reqwest::Error| failed_to("download a file")(error.without_url());
 
-async fn download_link_preview(url: &str, limits: &DownloadLimits) -> Option<CreateAttachment> {
     let client = reqwest::Client::builder()
         .redirect(Policy::none())
         .timeout(limits.timeout)
         .build()
-        .ok()?;
-    let mut response = client.get(url).send().await.ok()?;
+        .map_err(failed)?;
+    let mut response = client.get(url).send().await.map_err(failed)?;
     if !response.status().is_success() {
-        return None;
+        let status = response.status();
+        return Err(failed_to("download a file")(status.to_string()));
     }
 
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.ok()? {
+    while let Some(chunk) = response.chunk().await.map_err(failed)? {
         if bytes.len() + chunk.len() > limits.max_bytes {
-            return None;
+            return Err(failed_to("download a file")("it is too large"));
         }
         bytes.extend_from_slice(&chunk);
     }
-    Some(CreateAttachment::bytes(bytes, file_name(url)))
+    Ok(CreateAttachment::bytes(bytes, file_name(url)))
 }
 
-const MAX_FILE_MEGABYTES: u32 = 8;
-
 pub fn refuse_what_cannot_be_forwarded(msg: &Message) -> Result<(), Undelivered> {
-    let max_bytes = MAX_FILE_MEGABYTES * 1024 * 1024;
-    if msg.attachments.iter().any(|file| file.size > max_bytes) {
+    if msg
+        .attachments
+        .iter()
+        .any(|file| file.size > MAX_FILE_BYTES)
+    {
         return Err(Undelivered::FileTooLarge {
             max_megabytes: MAX_FILE_MEGABYTES,
         });
@@ -162,7 +167,7 @@ pub async fn send_to_thread(
             .await;
     }
 
-    let attachments = download_incoming_media(msg).await;
+    let attachments = download_incoming_media(msg).await?;
 
     let thread_id = get_thread_id_by_user_id(msg.author.id, pool)
         .await
@@ -289,7 +294,7 @@ mod tests {
             "proxy_url": format!("{}/external/hash/https/example.com/cat.gif", discord_copy.url),
         }));
 
-        let attachments = download_incoming_media(&msg).await;
+        let attachments = download_incoming_media(&msg).await.expect("media");
 
         assert_eq!(linked_site.visits(), 0);
         assert_eq!(attachments.len(), 1);
@@ -308,7 +313,7 @@ mod tests {
             ),
         }));
 
-        let attachments = download_incoming_media(&msg).await;
+        let attachments = download_incoming_media(&msg).await.expect("media");
 
         assert_eq!(attachments.len(), 1);
         assert_eq!(attachments[0].data, b"from discord");
@@ -322,7 +327,7 @@ mod tests {
             "url": format!("{}/cat.gif", linked_site.url),
         }));
 
-        let attachments = download_incoming_media(&msg).await;
+        let attachments = download_incoming_media(&msg).await.expect("media");
 
         assert_eq!(linked_site.visits(), 0);
         assert!(attachments.is_empty());
@@ -345,8 +350,9 @@ mod tests {
         }))
         .await;
 
-        let attachments =
-            download_incoming_media(&message_with_discord_copy_at(&redirecting)).await;
+        let attachments = download_incoming_media(&message_with_discord_copy_at(&redirecting))
+            .await
+            .expect("media");
 
         assert_eq!(internal_service.visits(), 0);
         assert!(attachments.is_empty());
@@ -356,8 +362,9 @@ mod tests {
     async fn link_preview_error_page_is_not_attached() {
         let missing = Site::answering(StatusCode::NOT_FOUND, b"not found").await;
 
-        let attachments =
-            download_incoming_media(&message_with_discord_copy_at(&missing.url)).await;
+        let attachments = download_incoming_media(&message_with_discord_copy_at(&missing.url))
+            .await
+            .expect("media");
 
         assert!(attachments.is_empty());
     }
@@ -370,16 +377,8 @@ mod tests {
             timeout: Duration::from_secs(5),
         };
 
-        assert!(
-            download_link_preview(&site.url, &limit_of(10))
-                .await
-                .is_some()
-        );
-        assert!(
-            download_link_preview(&site.url, &limit_of(9))
-                .await
-                .is_none()
-        );
+        assert!(download(&site.url, &limit_of(10)).await.is_ok());
+        assert!(download(&site.url, &limit_of(9)).await.is_err());
     }
 
     #[tokio::test]
@@ -394,6 +393,6 @@ mod tests {
             timeout: Duration::from_millis(100),
         };
 
-        assert!(download_link_preview(&silent, &limits).await.is_none());
+        assert!(download(&silent, &limits).await.is_err());
     }
 }

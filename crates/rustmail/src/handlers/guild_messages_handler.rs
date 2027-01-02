@@ -373,6 +373,7 @@ impl EventHandler for GuildMessagesHandler {
 #[cfg(test)]
 mod tests {
     use crate::test_support::*;
+    use axum::Router;
     use serde_json::{Value, json};
     use std::sync::atomic::Ordering;
 
@@ -500,6 +501,48 @@ mod tests {
             .await;
 
         assert_eq!(bot.texts_sent_to(user_id), [FILE_TOO_LARGE]);
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_file_reaches_the_ticket_with_its_message() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let mut photo = file_of(1024);
+        let discord_files = serve(Router::new().fallback(|| async { "a photo" })).await;
+        photo["url"] = json!(format!("{discord_files}/photo.png"));
+
+        bot.receive_dm_with(
+            user_id,
+            json!({ "content": "look", "attachments": [photo] }),
+        )
+        .await;
+
+        assert_eq!(bot.texts_in(ticket), ["look"]);
+        let delivered = &bot.discord.written_messages_in(ticket)[0];
+        assert_eq!(delivered["sent_files"], json!(["photo.png"]));
+        assert!(bot.texts_sent_to(user_id).is_empty());
+        bot.db.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn a_user_is_told_that_their_message_was_lost_when_its_file_could_not_be_fetched() {
+        let bot = Bot::start().await;
+        let user_id = bot.discord.add_member(&[]);
+        let ticket = bot.open_ticket_with(user_id).await;
+        let mut photo = file_of(1024);
+        let gone = serve(Router::new()).await;
+        photo["url"] = json!(format!("{gone}/photo.png"));
+
+        bot.receive_dm_with(
+            user_id,
+            json!({ "content": "look", "attachments": [photo] }),
+        )
+        .await;
+
+        assert!(bot.discord.written_messages_in(ticket).is_empty());
+        assert_eq!(bot.texts_sent_to(user_id), [NOT_DELIVERED]);
         bot.db.cleanup().await;
     }
 
